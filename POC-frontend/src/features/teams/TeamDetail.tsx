@@ -1,0 +1,353 @@
+'use client';
+
+import { useState, type FormEvent, type ReactNode } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useTranslations } from 'next-intl';
+import { MdArchive, MdChevronLeft, MdPersonAdd } from 'react-icons/md';
+import { isApiError } from 'lib/api/client';
+import type { Member, ProjectDetail, TeamDetail as Team } from 'lib/api/types';
+import { errorMessageKey } from 'lib/forms';
+import { canManageTeamMembers, canManageTeams, type Me } from 'lib/permissions';
+import { useFormat } from 'lib/use-format';
+import { useCurrentUser } from 'features/auth/me';
+import { useProject, useProjectMembers } from 'features/projects/hooks';
+import { Badge, Button, Card, ConfirmDialog, Dialog, EmptyState, Field, FormError, QueryState, Select, SkeletonBlock, useToast } from 'components/ui';
+import { useAddTeamMember, useArchiveTeam, useRemoveTeamMember, useTeam } from './hooks';
+import { TeamFormDialog } from './TeamFormDialog';
+
+type TeamMemberRow = NonNullable<Team['members']>[number];
+
+/** `/teams/[teamId]` — team details, members and their workload (US2, FR-015/016). */
+export function TeamDetail({ teamId }: { teamId: number }) {
+  const t = useTranslations('teams');
+  const query = useTeam(teamId);
+  return (
+    <QueryState query={query} notFound={{ backHref: '/projects', backLabel: t('detail.backToProjects') }}>
+      {(team) => <WithProject team={team} />}
+    </QueryState>
+  );
+}
+
+function WithProject({ team }: { team: Team }) {
+  const tc = useTranslations('common');
+  const me = useCurrentUser();
+  const project = useProject(team.projectId);
+  if (!me || !project.data) return <SkeletonBlock label={tc('loading')} />;
+  return <Loaded team={team} project={project.data} me={me} />;
+}
+
+function Loaded({ team, project, me }: { team: Team; project: ProjectDetail; me: Me }) {
+  const t = useTranslations('teams');
+  const canEdit = canManageTeams(me, project) && !team.isArchived;
+  const canEditMembers = canManageTeamMembers(me, project, team);
+  const members = useProjectMembers(project.id, canEdit || canEditMembers);
+  const [editing, setEditing] = useState(false);
+
+  return (
+    <div className="flex flex-col gap-5">
+      <Link href={`/projects/${project.id}?tab=teams`} className="inline-flex w-fit items-center gap-1 text-sm text-gray-600 hover:text-brand-500 dark:text-gray-400">
+        <MdChevronLeft aria-hidden="true" className="h-5 w-5 rtl:-scale-x-100" />
+        <bdi>{project.name}</bdi>
+      </Link>
+
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="flex flex-col gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge tone="purple">
+              <span dir="ltr">{project.key}</span>
+            </Badge>
+            {team.isArchived && <Badge tone="gray">{t('detail.archived')}</Badge>}
+          </div>
+          <h1 className="text-2xl font-bold text-navy-700 dark:text-white">
+            <bdi>{team.name}</bdi>
+          </h1>
+        </div>
+        {canEdit && (
+          <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" onClick={() => setEditing(true)} disabled={!members.data}>
+              {t('detail.edit')}
+            </Button>
+            <ArchiveTeamButton team={team} />
+          </div>
+        )}
+      </div>
+
+      {team.isArchived && (
+        <p role="status" className="flex items-center gap-2 rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-700 dark:border-navy-600 dark:bg-navy-800 dark:text-gray-300">
+          <MdArchive aria-hidden="true" className="h-5 w-5 shrink-0" />
+          {t('detail.archivedBanner')}
+        </p>
+      )}
+
+      <Card>
+        <h2 className="mb-4 text-lg font-bold text-navy-700 dark:text-white">{t('detail.details')}</h2>
+        <dl className="grid gap-4 sm:grid-cols-2">
+          <Item label={t('fields.leader')}>{team.teamLeader ? <bdi>{team.teamLeader.displayName}</bdi> : t('detail.noLeader')}</Item>
+          <Item label={t('fields.members')}>{team.memberCount}</Item>
+          {team.description && (
+            <div className="sm:col-span-2">
+              <Item label={t('fields.description')}>
+                <span className="whitespace-pre-wrap">
+                  <bdi>{team.description}</bdi>
+                </span>
+              </Item>
+            </div>
+          )}
+        </dl>
+      </Card>
+
+      <MembersCard team={team} canEditMembers={canEditMembers} projectMembers={members.data} />
+
+      {canEdit && members.data && (
+        <TeamFormDialog mode="edit" team={team} open={editing} onClose={() => setEditing(false)} projectId={project.id} members={members.data} />
+      )}
+    </div>
+  );
+}
+
+function MembersCard({ team, canEditMembers, projectMembers }: { team: Team; canEditMembers: boolean; projectMembers?: Member[] }) {
+  const t = useTranslations('teams');
+  const fmt = useFormat();
+  const [adding, setAdding] = useState(false);
+  const [removing, setRemoving] = useState<TeamMemberRow | null>(null);
+  const rows = team.members ?? [];
+  const candidates = (projectMembers ?? []).filter((m) => !rows.some((r) => r.user.id === m.user.id));
+
+  return (
+    <Card>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-lg font-bold text-navy-700 dark:text-white">{t('members.title')}</h2>
+        {canEditMembers && (
+          <Button size="sm" onClick={() => setAdding(true)} disabled={!projectMembers}>
+            <MdPersonAdd aria-hidden="true" className="h-4 w-4" />
+            {t('members.add')}
+          </Button>
+        )}
+      </div>
+      {rows.length === 0 ? (
+        <EmptyState title={t('members.empty')} />
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <caption className="sr-only">{t('members.caption')}</caption>
+            <thead>
+              <tr className="text-xs text-gray-600 dark:text-gray-400">
+                <th scope="col" className="py-2 text-start font-medium">{t('members.person')}</th>
+                <th scope="col" className="py-2 text-end font-medium">{t('members.openTasks')}</th>
+                <th scope="col" className="py-2 text-end font-medium">{t('members.estimated')}</th>
+                <th scope="col" className="py-2 text-end font-medium">{t('members.logged')}</th>
+                {canEditMembers && (
+                  <th scope="col" className="py-2">
+                    <span className="sr-only">{t('members.actions')}</span>
+                  </th>
+                )}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.user.id} className="border-t border-gray-100 dark:border-navy-700">
+                  <td className="py-2">
+                    <div className="flex flex-col">
+                      <span className="flex flex-wrap items-center gap-2">
+                        <bdi className="font-medium text-navy-700 dark:text-white">{r.user.displayName}</bdi>
+                        {team.teamLeader?.id === r.user.id && <Badge tone="blue">{t('members.leader')}</Badge>}
+                      </span>
+                      <span className="text-xs text-gray-600 dark:text-gray-400" dir="ltr">
+                        {r.user.email}
+                      </span>
+                    </div>
+                  </td>
+                  <td className="py-2 text-end">{fmt.number(r.openTasks)}</td>
+                  <td className="py-2 text-end">{fmt.minutes(r.estimatedMinutes)}</td>
+                  <td className="py-2 text-end">{fmt.minutes(r.loggedMinutes)}</td>
+                  {canEditMembers && (
+                    <td className="py-2 text-end">
+                      <Button size="sm" variant="ghost" onClick={() => setRemoving(r)} aria-label={t('members.removeLabel', { name: r.user.displayName })}>
+                        {t('members.remove')}
+                      </Button>
+                    </td>
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {canEditMembers && <AddMemberDialog open={adding} onClose={() => setAdding(false)} team={team} candidates={candidates} />}
+      {canEditMembers && <RemoveMemberDialog member={removing} onClose={() => setRemoving(null)} team={team} />}
+    </Card>
+  );
+}
+
+function AddMemberDialog({ open, onClose, team, candidates }: { open: boolean; onClose: () => void; team: Team; candidates: Member[] }) {
+  if (!open) return null;
+  return <AddMemberBody onClose={onClose} team={team} candidates={candidates} />;
+}
+
+function AddMemberBody({ onClose, team, candidates }: { onClose: () => void; team: Team; candidates: Member[] }) {
+  const t = useTranslations('teams');
+  const tc = useTranslations('common');
+  const tEnums = useTranslations('enums.role');
+  const toast = useToast();
+  const add = useAddTeamMember(team.projectId, team.id);
+  const [userId, setUserId] = useState('');
+  const [missing, setMissing] = useState(false);
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (!userId) {
+      setMissing(true);
+      return;
+    }
+    const name = candidates.find((m) => m.user.id === userId)?.user.displayName ?? '';
+    add.mutate(userId, {
+      onSuccess: () => {
+        toast.success('teams.members.added', { name });
+        onClose();
+      },
+    });
+  };
+
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      busy={add.isPending}
+      title={t('members.addTitle', { team: team.name })}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose} disabled={add.isPending}>
+            {tc('cancel')}
+          </Button>
+          <Button type="submit" form="add-team-member-form" loading={add.isPending} disabled={candidates.length === 0}>
+            {t('members.add')}
+          </Button>
+        </>
+      }
+    >
+      <form id="add-team-member-form" noValidate onSubmit={submit} className="flex flex-col gap-4">
+        {add.isError && <FormError messageKey={errorMessageKey(add.error)} detail={isApiError(add.error) ? add.error.detail : undefined} />}
+        {candidates.length === 0 ? (
+          <p className="text-sm text-gray-600 dark:text-gray-400">{t('members.noCandidates')}</p>
+        ) : (
+          <Field label={t('members.person')} error={missing ? 'validation.required' : undefined} hint={t('members.addHint')}>
+            {({ id, describedBy, invalid }) => (
+              <Select
+                id={id}
+                aria-describedby={describedBy}
+                invalid={invalid}
+                data-autofocus
+                value={userId}
+                onChange={(e) => {
+                  setUserId(e.target.value);
+                  setMissing(false);
+                }}
+              >
+                <option value="">{t('members.choose')}</option>
+                {candidates.map((m) => (
+                  <option key={m.user.id} value={m.user.id}>
+                    {m.user.displayName} · {tEnums(m.role)}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </Field>
+        )}
+      </form>
+    </Dialog>
+  );
+}
+
+function RemoveMemberDialog({ member, onClose, team }: { member: TeamMemberRow | null; onClose: () => void; team: Team }) {
+  const t = useTranslations('teams.members');
+  const toast = useToast();
+  const remove = useRemoveTeamMember(team.projectId, team.id);
+  const isLeader = !!member && team.teamLeader?.id === member.user.id;
+  const close = () => {
+    remove.reset();
+    onClose();
+  };
+  return (
+    <ConfirmDialog
+      open={!!member}
+      danger
+      busy={remove.isPending}
+      title={t('removeTitle')}
+      body={
+        <>
+          <p>{t('removeBody', { name: member?.user.displayName ?? '', team: team.name })}</p>
+          {isLeader && <p className="mt-2 font-medium">{t('removeLeaderNote')}</p>}
+        </>
+      }
+      confirmLabel={t('remove')}
+      onCancel={close}
+      onConfirm={() =>
+        member &&
+        remove.mutate(member.user.id, {
+          onSuccess: () => {
+            toast.success('teams.members.removed', { name: member.user.displayName });
+            close();
+          },
+        })
+      }
+    >
+      {remove.isError && (
+        <div className="mt-3">
+          <FormError messageKey={errorMessageKey(remove.error)} />
+        </div>
+      )}
+    </ConfirmDialog>
+  );
+}
+
+function ArchiveTeamButton({ team }: { team: Team }) {
+  const t = useTranslations('teams.archive');
+  const router = useRouter();
+  const toast = useToast();
+  const archive = useArchiveTeam(team.projectId, team.id);
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button variant="ghost" onClick={() => setOpen(true)}>
+        {t('button')}
+      </Button>
+      <ConfirmDialog
+        open={open}
+        danger
+        busy={archive.isPending}
+        title={t('confirmTitle')}
+        body={t('confirmBody', { name: team.name })}
+        confirmLabel={t('confirm')}
+        onCancel={() => {
+          archive.reset();
+          setOpen(false);
+        }}
+        onConfirm={() =>
+          archive.mutate(undefined, {
+            onSuccess: () => {
+              toast.success('teams.archive.done', { name: team.name });
+              setOpen(false);
+              router.push(`/projects/${team.projectId}?tab=teams`);
+            },
+          })
+        }
+      >
+        {archive.isError && (
+          <div className="mt-3">
+            <FormError messageKey={errorMessageKey(archive.error)} />
+          </div>
+        )}
+      </ConfirmDialog>
+    </>
+  );
+}
+
+function Item({ label, children }: { label: ReactNode; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-0.5">
+      <dt className="text-xs font-medium text-gray-600 dark:text-gray-400">{label}</dt>
+      <dd className="text-sm text-navy-700 dark:text-white">{children}</dd>
+    </div>
+  );
+}

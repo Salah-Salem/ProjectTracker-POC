@@ -49,6 +49,13 @@ export const canSeeTimeSummary = (me: Me, project: ProjectLike, teams: readonly 
 export const canCreateTask = (me: Me, project: ProjectLike, teams: readonly TeamLike[]) =>
   !project.isArchived && (managesProject(me, project) || leadsAnyTeam(me, teams));
 
+/** FR-015: Admin or the project's PM create, edit and archive teams. */
+export const canManageTeams = (me: Me, project: ProjectLike) => !project.isArchived && managesProject(me, project);
+
+/** FR-015: Admin, the PM or the team's own leader change a team's members. */
+export const canManageTeamMembers = (me: Me, project: ProjectLike, team: TeamLike & { isArchived: boolean }) =>
+  !project.isArchived && !team.isArchived && (managesProject(me, project) || team.teamLeader?.id === me.id);
+
 export const canEditTask = (me: Me, project: ProjectLike, teams: readonly TeamLike[], task: TaskLike) =>
   !project.isArchived && !task.isArchived && (managesProject(me, project) || leadsTeam(me, teams, task.teamId));
 

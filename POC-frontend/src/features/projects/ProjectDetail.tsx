@@ -10,12 +10,13 @@ import { useUrlState } from 'lib/url-state';
 import { useFormat } from 'lib/use-format';
 import { useCurrentUser } from 'features/auth/me';
 import { ProjectTasks } from 'features/tasks/ProjectTasks';
+import { ProjectTeams } from 'features/teams/ProjectTeams';
 import { Badge, Card, EmptyState, QueryState, StatusBadge, TabPanel, Tabs } from 'components/ui';
 import { useProject, useProjectMembers, useProjectTeams, useTimeSummary } from './hooks';
 import { ProjectStatusControl } from './ProjectStatusControl';
 import { ArchiveProjectButton } from './ArchiveProjectButton';
 
-type Tab = 'overview' | 'tasks' | 'time';
+type Tab = 'overview' | 'tasks' | 'teams' | 'time';
 
 /** `/projects/[projectId]` — tabs in searchParams (data-model.md §6). */
 export function ProjectDetail({ projectId }: { projectId: number }) {
@@ -35,10 +36,11 @@ function Loaded({ project }: { project: Project }) {
   const url = useUrlState();
   const showTime = !!me && !!teams.data && canSeeTimeSummary(me, project, teams.data);
   const requested = url.get('tab') as Tab;
-  const tab: Tab = requested === 'tasks' || (requested === 'time' && showTime) ? requested : 'overview';
+  const tab: Tab = requested === 'tasks' || requested === 'teams' || (requested === 'time' && showTime) ? requested : 'overview';
   const tabs = [
     { key: 'overview' as const, label: t('tabs.overview') },
     { key: 'tasks' as const, label: t('tabs.tasks') },
+    { key: 'teams' as const, label: t('tabs.teams') },
     ...(showTime ? [{ key: 'time' as const, label: t('tabs.time') }] : []),
   ];
 
@@ -79,6 +81,7 @@ function Loaded({ project }: { project: Project }) {
       <TabPanel tabKey={tab}>
         {tab === 'overview' && <Overview project={project} />}
         {tab === 'tasks' && <ProjectTasks project={project} />}
+        {tab === 'teams' && <ProjectTeams project={project} />}
         {tab === 'time' && <TimeTab projectId={project.id} />}
       </TabPanel>
     </div>

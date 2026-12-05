@@ -8,6 +8,7 @@ export const qk = {
   project: (id: number) => ['project', id] as const,
   projectMembers: (id: number) => ['project', id, 'members'] as const,
   projectTeams: (id: number) => ['project', id, 'teams'] as const,
+  team: (id: number) => ['team', id] as const,
   projectTimeSummary: (id: number, filters: Filters = {}) => ['project', id, 'time-summary', filters] as const,
   tasks: (projectId: number, filters: Filters = {}) => ['tasks', projectId, filters] as const,
   tasksOfProject: (projectId: number) => ['tasks', projectId] as const,

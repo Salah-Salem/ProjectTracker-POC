@@ -180,7 +180,8 @@
       "label": "Project sections",
       "overview": "Overview",
       "tasks": "Tasks",
-      "time": "Time"
+      "time": "Time",
+      "teams": "Teams"
     },
     "detail": {
       "backToList": "Back to projects",
@@ -228,6 +229,72 @@
       "estimated": "Estimated",
       "logged": "Logged",
       "empty": "No time has been logged on this project yet."
+    }
+  },
+  "teams": {
+    "list": {
+      "newTeam": "New team",
+      "emptyTitle": "No teams yet",
+      "emptyBody": "This project doesn't have any teams yet.",
+      "emptyBodyManager": "Create a team to group project members and assign work to them."
+    },
+    "fields": {
+      "name": "Name",
+      "description": "Description",
+      "leader": "Team leader",
+      "members": "Members"
+    },
+    "form": {
+      "createTitle": "New team",
+      "editTitle": "Edit team",
+      "submit": "Create team",
+      "descriptionHint": "{count} / {max} characters",
+      "noLeader": "No leader",
+      "leaderHint": "Only project members with the Team leader role can lead a team. The leader is added to the team.",
+      "noLeaders": "No project member has the Team leader role yet.",
+      "created": "Team {name} created.",
+      "updated": "Team {name} saved."
+    },
+    "detail": {
+      "backToProjects": "Back to projects",
+      "details": "Details",
+      "edit": "Edit",
+      "noLeader": "No leader",
+      "archived": "Archived",
+      "archivedBanner": "This team is archived. It is read-only."
+    },
+    "members": {
+      "title": "Members and workload",
+      "caption": "Team members with their open tasks and time on this team",
+      "person": "Person",
+      "openTasks": "Open tasks",
+      "estimated": "Estimated",
+      "logged": "Logged",
+      "actions": "Actions",
+      "leader": "Leader",
+      "empty": "This team has no members yet.",
+      "add": "Add member",
+      "addTitle": "Add a member to {team}",
+      "addHint": "Only active members of the project can join its teams.",
+      "choose": "Choose a person",
+      "noCandidates": "Every project member is already on this team.",
+      "added": "{name} added to the team.",
+      "remove": "Remove",
+      "removeLabel": "Remove {name} from the team",
+      "removeTitle": "Remove member?",
+      "removeBody": "Remove {name} from {team}? Their tasks stay assigned to them.",
+      "removeLeaderNote": "This person leads the team. Removing them leaves the team without a leader.",
+      "removed": "{name} removed from the team."
+    },
+    "archive": {
+      "button": "Archive",
+      "confirmTitle": "Archive team?",
+      "confirm": "Archive team",
+      "confirmBody": "Archiving {name} is final. The team is hidden from the project and becomes read-only.",
+      "done": "Team {name} archived."
+    },
+    "errors": {
+      "conflict": "The team couldn't be saved. Check the details below and try again."
     }
   },
   "tasks": {

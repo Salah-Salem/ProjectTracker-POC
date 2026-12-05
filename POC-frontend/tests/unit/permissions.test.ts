@@ -174,3 +174,26 @@ describe('comment and time-log capabilities', () => {
     expect(can.canEditTimeLog(admin, log('x', '2020-01-01T00:00:00Z'), now)).toBe(true);
   });
 });
+
+describe('team capabilities', () => {
+  it('canManageTeams: Admin and the project PM only; never on archived projects', () => {
+    expect(can.canManageTeams(admin, project())).toBe(true);
+    expect(can.canManageTeams(pm, project())).toBe(true);
+    expect(can.canManageTeams(otherPm, project())).toBe(false);
+    expect(can.canManageTeams(tl, project())).toBe(false);
+    expect(can.canManageTeams(member, project())).toBe(false);
+    expect(can.canManageTeams(admin, project({ isArchived: true }))).toBe(false);
+  });
+
+  it("canManageTeamMembers: Admin, PM or the team's own leader; not when archived", () => {
+    const own = { id: 1, teamLeader: { id: 'tl' }, isArchived: false };
+    const other = { id: 2, teamLeader: { id: 'someone' }, isArchived: false };
+    expect(can.canManageTeamMembers(admin, project(), other)).toBe(true);
+    expect(can.canManageTeamMembers(pm, project(), other)).toBe(true);
+    expect(can.canManageTeamMembers(tl, project(), own)).toBe(true);
+    expect(can.canManageTeamMembers(tl, project(), other)).toBe(false);
+    expect(can.canManageTeamMembers(member, project(), own)).toBe(false);
+    expect(can.canManageTeamMembers(pm, project(), { ...own, isArchived: true })).toBe(false);
+    expect(can.canManageTeamMembers(tl, project({ isArchived: true }), own)).toBe(false);
+  });
+});

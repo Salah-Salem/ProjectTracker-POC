@@ -8,6 +8,9 @@ const all = (qc: QueryClient, keys: readonly (readonly unknown[])[]) =>
 export const invalidate = {
   projectCreated: (qc: QueryClient) => all(qc, [qk.projectsAll()]),
   projectChanged: (qc: QueryClient, projectId: number) => all(qc, [qk.project(projectId), qk.projectsAll(), qk.dashboardAll()]),
+  /** Team edits change the team list, each member's `teams`, the project's teamCount and the team itself. */
+  teamChanged: (qc: QueryClient, projectId: number, teamId?: number) =>
+    all(qc, [qk.projectTeams(projectId), qk.projectMembers(projectId), qk.project(projectId), ...(teamId ? [qk.team(teamId)] : []), qk.dashboardAll()]),
   taskChanged: (qc: QueryClient, projectId: number, taskId?: number) =>
     all(qc, [
       qk.tasksOfProject(projectId),
