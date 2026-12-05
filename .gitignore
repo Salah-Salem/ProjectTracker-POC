@@ -1,0 +1,14 @@
+bin/
+obj/
+*.user
+*.suo
+packages/
+*.db
+*.db-shm
+*.db-wal
+.vs/
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
+App_Data/

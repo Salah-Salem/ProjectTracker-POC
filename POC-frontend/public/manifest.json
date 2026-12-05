@@ -1,0 +1,15 @@
+{
+  "short_name": "Project Tracker",
+  "name": "Project Tracker",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ],
+  "start_url": ".",
+  "display": "standalone",
+  "theme_color": "#4318FF",
+  "background_color": "#ffffff"
+}

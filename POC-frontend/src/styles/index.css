@@ -1,0 +1,53 @@
+/* Fonts are self-hosted (research R17): DM Sans for Latin text, Noto Sans Arabic for Arabic. */
+@import '@fontsource-variable/noto-sans-arabic/wght.css';
+
+@font-face {
+  font-family: 'DM Sans';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/dm-sans/DMSans-Regular.ttf') format('truetype');
+}
+@font-face {
+  font-family: 'DM Sans';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('/fonts/dm-sans/DMSans-Medium.ttf') format('truetype');
+}
+@font-face {
+  font-family: 'DM Sans';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/fonts/dm-sans/DMSans-Bold.ttf') format('truetype');
+}
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --shadow-100: rgba(112, 144, 176, 0.08);
+  }
+
+  html {
+    @apply font-sans;
+    font-feature-settings: 'kern';
+    -webkit-font-smoothing: antialiased;
+  }
+
+  html:lang(ar) {
+    @apply font-arabic;
+  }
+
+  body {
+    @apply bg-lightPrimary text-navy-700 dark:bg-navy-900 dark:text-white;
+  }
+
+  /* Visible focus for keyboard users (FR-031). */
+  :focus-visible {
+    @apply outline-none ring-2 ring-brand-500 ring-offset-2 ring-offset-white dark:ring-offset-navy-900;
+  }
+}

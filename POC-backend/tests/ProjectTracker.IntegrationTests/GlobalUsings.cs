@@ -1,0 +1,17 @@
+global using ProjectTracker.Application.Abstractions.Email;
+global using ProjectTracker.Application.Common;
+global using ProjectTracker.Application.Features.Admin.DTOs;
+global using ProjectTracker.Application.Features.Dashboard.DTOs;
+global using ProjectTracker.Application.Features.Notifications.DTOs;
+global using ProjectTracker.Application.Features.Projects.DTOs;
+global using ProjectTracker.Application.Features.Tasks.DTOs;
+global using ProjectTracker.Application.Features.Teams.DTOs;
+global using ProjectTracker.Application.Features.TimeTracking.DTOs;
+global using ProjectTracker.Application.Features.Users.DTOs;
+global using ProjectTracker.Domain.Common;
+global using ProjectTracker.Domain.Entities;
+global using ProjectTracker.Domain.Enums;
+global using ProjectTracker.Domain.Specifications;
+global using ProjectTracker.Infrastructure.BackgroundJobs;
+global using ProjectTracker.Infrastructure.Persistence.Context;
+global using ProjectTracker.IntegrationTests.Common;

@@ -1,0 +1,96 @@
+# BFF Contract: Project Tracker Web UI — Core Slice
+
+These are same-origin Route Handlers in the web app. They exist only to keep service tokens
+server-side (see research R2). They add no business behaviour. Everything below `/bff/api/` is
+the spec 002 contract, unchanged.
+
+**Server configuration** (server-only environment variables, never sent to the browser):
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `PT_API_BASE_URL` | `http://localhost:5090` | Service origin. Only this origin is ever called |
+| `PT_COOKIE_SECURE` | `true` unless `NODE_ENV=development` | Sets the `Secure` flag on the session cookies |
+
+## Common request rules
+
+| Rule | On failure |
+|---|---|
+| Header `X-PT-Client: web` is required on every `/bff/*` request | `403` problem+json, `title: "Forbidden"` |
+| Mutating methods (POST/PUT/PATCH/DELETE) need an `Origin` equal to the app's own origin | `403` |
+| Body: JSON only (`Content-Type: application/json`), max 1 MiB. Single exception: `PUT /bff/api/users/me/photo` takes `multipart/form-data`, max 2 MiB + 64 KiB | `415` / `413` |
+| Errors produced by the BFF itself | RFC 9457 problem+json, so the client handles every error the same way |
+| No CORS headers; `OPTIONS` is never answered with allow headers | — |
+
+## `POST /bff/auth/login`
+
+- **Request**: `{ "email": string, "password": string }`
+- **Calls**: `POST {PT_API_BASE_URL}/api/auth/login`
+- **Responses**:
+
+  | Status | Meaning | Effect |
+  |---|---|---|
+  | `204` | Signed in | Sets cookies `pt_at` and `pt_rt` (data-model §1). Response has no body; tokens are never returned |
+  | `401` | Bad credentials (generic) | Passes through the service's problem+json |
+  | `429` | Rate limited | Passes through the service's problem+json |
+  | `502` | Service unreachable | problem+json with `title: "Service unavailable"` |
+
+## `POST /bff/auth/logout`
+
+- **Calls**: `POST /api/auth/logout` with the current access token, refreshing first if needed.
+  A failure there is ignored.
+- **Response**: always `204`, and clears `pt_at` and `pt_rt` (`Max-Age=0`).
+
+## `GET|POST|PUT|PATCH|DELETE /bff/api/{...path}`
+
+**Forwarding**
+- **Target**: `{PT_API_BASE_URL}/api/{path}?{original query}`.
+- **Path validation**: segments must be non-empty and must not be `.` or `..`, or contain `/`,
+  `\`, `%2F` or `%5C` after decoding. Otherwise the BFF returns `400`. The final URL's origin
+  must equal `PT_API_BASE_URL`.
+- **Headers forwarded**: `Accept`, `Content-Type`, and `Authorization: Bearer <pt_at>`. Nothing
+  else: no incoming `Cookie`, `Authorization` or `Host`.
+- **Fetch options**: `redirect: 'error'` and `cache: 'no-store'`.
+
+**Token refresh**
+1. If `pt_at` is missing and `pt_rt` is present, the BFF refreshes first (see below).
+2. If the service answers `401` and `pt_rt` is present, the BFF refreshes once and retries the
+   original request once.
+3. To refresh, it calls `POST /api/auth/refresh { refreshToken }`.
+   - On success it re-issues both cookies.
+   - On failure it clears both cookies and answers `401` problem+json
+     (`title: "Session ended"`) with header `X-Session-Ended: 1`.
+4. If neither cookie is present, it answers `401` with `X-Session-Ended: 1` without calling the
+   service.
+
+**Response**: the service's status, `Content-Type`, `Location` (rewritten from `/api/…` to
+`/bff/api/…`) and body are passed through unchanged. A network failure becomes `502`
+problem+json.
+
+**Public endpoints**: requests to the service's `security: []` endpoints (register, activate,
+forgot/reset password, confirm-email) go through the same route. They are sent without
+`Authorization` when there is no session. Those endpoints never trigger session-ended handling.
+
+## Client error classification (consumed by `src/lib/api/client.ts`)
+
+| Condition | Client type | UI behaviour (data-model §5) |
+|---|---|---|
+| 401 + `X-Session-Ended` | `SessionEnded` | Clear the cache; go to `/sign-in?next=…&reason=session-ended` |
+| 400 with `errors` | `ValidationError(fields)` | Field errors |
+| 403 | `Forbidden` | Inline permission message |
+| 404 | `NotFound` | Not-found page (on load) or toast (on action) |
+| 409 | `Conflict(detail)` | Conflict banner, "Load latest" |
+| 429 | `RateLimited` | "Too many attempts, try again later" |
+| 5xx / 502 / network | `Unavailable` | Error state with Retry, "Nothing was saved" |
+
+## Test obligations (research R11)
+
+The BFF must be tested for each of the following:
+- the login cookie attributes;
+- logout clearing the cookies;
+- the missing-access-token refresh path;
+- 401 → refresh → retry success;
+- refresh failure → session-ended;
+- the CSRF header check and the Origin check;
+- each path-traversal rejection;
+- `Location` rewriting;
+- 502 on a network error.

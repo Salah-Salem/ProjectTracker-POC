@@ -1,0 +1,744 @@
+{
+  "common": {
+    "appName": "Project Tracker",
+    "loading": "Loading…",
+    "retry": "Retry",
+    "cancel": "Cancel",
+    "confirm": "Confirm",
+    "save": "Save",
+    "saving": "Saving…",
+    "saved": "Saved",
+    "close": "Close",
+    "dismiss": "Dismiss",
+    "edit": "Edit",
+    "delete": "Delete",
+    "create": "Create",
+    "back": "Back",
+    "clearFilters": "Clear filters",
+    "apply": "Apply",
+    "optional": "optional",
+    "unassigned": "Unassigned",
+    "noValue": "None",
+    "previous": "Previous",
+    "next": "Next",
+    "pageOf": "Page {page} of {totalPages}",
+    "pagination": "Pagination",
+    "totalItems": "{count, plural, =0 {No items} one {# item} other {# items}}",
+    "units": {
+      "h": "h",
+      "m": "m"
+    },
+    "theme": {
+      "label": "Theme",
+      "light": "Light",
+      "dark": "Dark",
+      "system": "System",
+      "toggle": "Switch to {next} theme"
+    },
+    "language": {
+      "label": "Language",
+      "switchTo": "Switch language"
+    },
+    "loadLatest": "Load latest"
+  },
+  "nav": {
+    "main": "Main navigation",
+    "skipToContent": "Skip to content",
+    "dashboard": "Dashboard",
+    "projects": "Projects",
+    "myTasks": "My tasks",
+    "availableTasks": "Available tasks",
+    "myTime": "My time",
+    "openMenu": "Open menu",
+    "closeMenu": "Close menu",
+    "collapseSidebar": "Collapse sidebar",
+    "expandSidebar": "Expand sidebar",
+    "userMenu": "Account menu",
+    "users": "Users"
+  },
+  "auth": {
+    "signIn": {
+      "title": "Sign in",
+      "subtitle": "Sign in to see your projects and tasks.",
+      "email": "Email",
+      "password": "Password",
+      "submit": "Sign in",
+      "submitting": "Signing in…",
+      "genericError": "The email or password is incorrect, or the account is not active.",
+      "noAccount": "New here?",
+      "createAccount": "Create an account",
+      "forgot": "Forgot your password?"
+    },
+    "reason": {
+      "session-ended": "Your session has ended. Please sign in again.",
+      "activated": "Your account is active. You can sign in now.",
+      "password-reset": "Your password has been changed. Sign in with the new password."
+    },
+    "userMenu": {
+      "signOut": "Sign out",
+      "signingOut": "Signing out…"
+    },
+    "common": {
+      "backToSignIn": "Back to sign in"
+    },
+    "register": {
+      "title": "Create an account",
+      "subtitle": "We'll email you a link to set your password and activate the account.",
+      "firstName": "First name",
+      "lastName": "Last name",
+      "email": "Email",
+      "emailHint": "Use an address you can open now; the link is valid for 72 hours.",
+      "submit": "Create account",
+      "submitting": "Creating account…",
+      "haveAccount": "Already have an account?",
+      "doneTitle": "Check your email",
+      "doneBody": "If this address can be registered, we've sent it a link to activate the account. The link is valid for 72 hours."
+    },
+    "setPassword": {
+      "newPassword": "New password",
+      "confirm": "Confirm the password",
+      "submitting": "Saving…",
+      "activate": {
+        "title": "Activate your account",
+        "subtitle": "Choose a password for",
+        "submit": "Activate account"
+      },
+      "reset": {
+        "title": "Choose a new password",
+        "subtitle": "Choose a new password for",
+        "submit": "Change password"
+      }
+    },
+    "passwordRules": {
+      "intro": "Your password needs:",
+      "length": "At least 8 characters",
+      "upper": "An uppercase letter",
+      "lower": "A lowercase letter",
+      "digit": "A digit",
+      "symbol": "A symbol, such as ! or #",
+      "met": "(done)",
+      "notMet": "(missing)"
+    },
+    "invalidLink": {
+      "title": "This link can't be used",
+      "activate": "The link is invalid, has expired or was already used. If your account is already active, sign in. Otherwise ask an administrator for a new invitation, or create the account again to get a new link.",
+      "reset": "The link is invalid, has expired or was already used. Ask for a new reset link.",
+      "confirmEmail": "The link is invalid, has expired or was already used. Request the email change again from your profile.",
+      "newResetLink": "Get a new reset link",
+      "forgot": "Forgot your password?"
+    },
+    "forgot": {
+      "title": "Reset your password",
+      "subtitle": "Enter your account's email and we'll send you a link to choose a new password.",
+      "submit": "Send reset link",
+      "submitting": "Sending…",
+      "doneTitle": "Check your email",
+      "doneBody": "If an account uses this address, we've sent it a link to reset the password."
+    },
+    "confirmEmail": {
+      "title": "Confirm your email",
+      "working": "Confirming your new email address…",
+      "doneTitle": "Email address confirmed",
+      "doneBody": "Your new email address is confirmed. Use it the next time you sign in.",
+      "failedTitle": "We couldn't confirm the address",
+      "inUse": "This email address is already used by another account.",
+      "rateLimited": "Too many attempts. Wait a minute, then open the link again.",
+      "unavailable": "The service can't be reached right now. Open the link again in a moment."
+    }
+  },
+  "projects": {
+    "list": {
+      "title": "Projects",
+      "newProject": "New project",
+      "search": "Search projects",
+      "searchPlaceholder": "Name or key",
+      "status": "Status",
+      "allStatuses": "All statuses",
+      "emptyTitle": "No projects found",
+      "emptyBody": "Projects you belong to will appear here.",
+      "emptyFiltered": "Try another search or clear the status filter."
+    },
+    "fields": {
+      "key": "Key",
+      "name": "Name",
+      "description": "Description",
+      "status": "Status",
+      "priority": "Priority",
+      "manager": "Manager",
+      "projectManager": "Project manager",
+      "startDate": "Start date",
+      "targetEndDate": "Target end date"
+    },
+    "form": {
+      "title": "New project",
+      "descriptionHint": "{count} / {max} characters",
+      "chooseManager": "Choose a manager",
+      "submit": "Create project",
+      "created": "Project created."
+    },
+    "tabs": {
+      "label": "Project sections",
+      "overview": "Overview",
+      "tasks": "Tasks",
+      "time": "Time"
+    },
+    "detail": {
+      "backToList": "Back to projects",
+      "details": "Details",
+      "createdAt": "Created",
+      "noManager": "No manager",
+      "effort": "Effort",
+      "estimated": "Estimated",
+      "logged": "Logged",
+      "members": "Members",
+      "noMembers": "This project has no members yet.",
+      "archivedBanner": "This project is archived. It is read-only.",
+      "counts": {
+        "new": "New",
+        "active": "Active",
+        "blocked": "Blocked",
+        "resolved": "Resolved",
+        "closed": "Closed",
+        "overdue": "Overdue"
+      }
+    },
+    "status": {
+      "change": "Change status",
+      "title": "Change project status",
+      "current": "Current status",
+      "target": "New status",
+      "choose": "Choose a status",
+      "override": "Admin override: close even if tasks are still open",
+      "closeHint": "A project can be closed only when all its tasks are resolved or closed.",
+      "changed": "Status changed."
+    },
+    "archive": {
+      "button": "Archive",
+      "confirmTitle": "Archive project?",
+      "confirmBody": "Archiving {name} is final. The project and its tasks become read-only.",
+      "confirm": "Archive project",
+      "done": "Project archived."
+    },
+    "time": {
+      "total": "Total time logged",
+      "byTask": "By task",
+      "byUser": "By person",
+      "task": "Task",
+      "user": "Person",
+      "estimated": "Estimated",
+      "logged": "Logged",
+      "empty": "No time has been logged on this project yet."
+    }
+  },
+  "tasks": {
+    "overdue": "Overdue",
+    "fields": {
+      "key": "Key",
+      "title": "Title",
+      "description": "Description",
+      "status": "Status",
+      "priority": "Priority",
+      "assignee": "Assignee",
+      "reporter": "Reporter",
+      "team": "Team",
+      "startDate": "Start date",
+      "dueDate": "Due date",
+      "estimate": "Estimate",
+      "logged": "Logged",
+      "labels": "Labels",
+      "allowSelfAssignment": "Allow self-assignment",
+      "project": "Project"
+    },
+    "list": {
+      "title": "Tasks",
+      "newTask": "New task",
+      "emptyTitle": "No tasks yet",
+      "emptyBody": "Tasks created in this project will appear here.",
+      "emptyFilteredTitle": "No tasks match these filters"
+    },
+    "table": {
+      "sortBy": "Sort by {column}"
+    },
+    "filters": {
+      "search": "Search tasks",
+      "searchPlaceholder": "Title or key",
+      "team": "Team",
+      "allTeams": "All teams",
+      "assignee": "Assignee",
+      "anyone": "Anyone",
+      "me": "Me",
+      "status": "Status",
+      "priority": "Priority",
+      "dueFrom": "Due from",
+      "dueTo": "Due to"
+    },
+    "form": {
+      "newTitle": "New task",
+      "editTitle": "Edit task",
+      "noTeam": "No team",
+      "estimateHours": "Estimate hours",
+      "estimateMinutes": "Estimate minutes",
+      "labelsHint": "Separate labels with commas. Up to 10 labels of 30 characters each.",
+      "create": "Create task",
+      "save": "Save changes",
+      "created": "Task created.",
+      "saved": "Changes saved."
+    },
+    "detail": {
+      "details": "Details",
+      "backToProject": "Back to the project",
+      "backToMyTasks": "Back to my tasks",
+      "noDescription": "No description.",
+      "updated": "Last updated",
+      "yes": "Yes",
+      "no": "No"
+    },
+    "status": {
+      "change": "Change status",
+      "title": "Change task status",
+      "current": "Current status",
+      "target": "New status",
+      "choose": "Choose a status",
+      "note": "Note",
+      "overrideOption": "{status} (override)",
+      "overrideWarning": "This closes the task outside the normal workflow. It is recorded in the history.",
+      "confirmOverride": "Close task",
+      "changed": "Status changed."
+    },
+    "assignee": {
+      "change": "Change assignee",
+      "title": "Change assignee",
+      "label": "Assignee",
+      "changed": "Assignee changed."
+    },
+    "archive": {
+      "button": "Archive",
+      "confirmTitle": "Archive task?",
+      "confirmBody": "Task {key} will be hidden from lists and can no longer be changed.",
+      "confirm": "Archive task",
+      "done": "Task archived."
+    },
+    "history": {
+      "title": "History",
+      "empty": "No changes recorded yet.",
+      "status": "{who} changed the status: {from} → {to}",
+      "assigned": "{who} assigned the task to {to}",
+      "unassigned": "{who} removed the assignee"
+    },
+    "comments": {
+      "title": "Comments",
+      "empty": "No comments yet.",
+      "add": "Add a comment",
+      "post": "Post comment",
+      "editLabel": "Edit comment",
+      "edited": "edited",
+      "deleteTitle": "Delete comment?",
+      "deleteBody": "This comment will be removed for everyone.",
+      "deleteConfirm": "Delete comment"
+    }
+  },
+  "myWork": {
+    "myTasks": {
+      "title": "My tasks",
+      "includeDone": "Include resolved and closed tasks",
+      "emptyTitle": "You have no open tasks",
+      "emptyBody": "Tasks assigned to you in any project will appear here.",
+      "browseAvailable": "Browse available tasks"
+    },
+    "available": {
+      "title": "Available tasks",
+      "subtitle": "Unassigned tasks that team members may take on themselves.",
+      "take": "Take task",
+      "taken": "You took {key}. It is now in My tasks.",
+      "noLongerAvailable": "This task is no longer available.",
+      "emptyTitle": "No tasks are available right now",
+      "emptyBody": "When a task is open for self-assignment, it will appear here."
+    }
+  },
+  "time": {
+    "dialog": {
+      "title": "Log time",
+      "editTitle": "Edit time entry",
+      "workDate": "Work date",
+      "hours": "Hours",
+      "minutes": "Minutes",
+      "description": "Description",
+      "logged": "Time logged.",
+      "updated": "Time entry updated."
+    },
+    "task": {
+      "title": "Time",
+      "logTime": "Log time",
+      "entries": "Time entries",
+      "empty": "No time logged on this task yet."
+    },
+    "mine": {
+      "title": "My time",
+      "from": "From",
+      "to": "To",
+      "total": "Total for this range",
+      "date": "Date",
+      "task": "Task",
+      "duration": "Duration",
+      "note": "Description",
+      "actions": "Actions",
+      "emptyTitle": "No time logged in this range",
+      "emptyBody": "Log time from a task page, or choose another date range."
+    },
+    "delete": {
+      "title": "Delete time entry?",
+      "body": "This entry will be removed and the task's logged time will go down.",
+      "confirm": "Delete entry",
+      "done": "Time entry deleted."
+    }
+  },
+  "dashboard": {
+    "title": "Dashboard",
+    "scope": "Showing: {scope}",
+    "cards": {
+      "projects": "Projects",
+      "tasks": "Tasks",
+      "overdue": "Overdue",
+      "overdueHint": "Open tasks past their due date",
+      "assignedToMe": "Assigned to me",
+      "assignedHint": "Your open tasks"
+    },
+    "groups": {
+      "New": "New",
+      "Active": "Active",
+      "Blocked": "Blocked",
+      "Resolved": "Resolved",
+      "Closed": "Closed"
+    },
+    "personal": {
+      "logged": "Time I logged in this range",
+      "upcoming": "Due in the next 7 days",
+      "upcomingEmpty": "Nothing due in the next 7 days."
+    },
+    "series": {
+      "projects": "Projects",
+      "tasks": "Tasks",
+      "created": "Created",
+      "completed": "Completed",
+      "openTasks": "Open tasks",
+      "estimated": "Estimated",
+      "logged": "Logged",
+      "overdueTasks": "Overdue tasks",
+      "minutes": "Time logged"
+    },
+    "charts": {
+      "projects-by-status": {
+        "title": "Projects by status",
+        "description": "How many projects are in each status."
+      },
+      "tasks-by-status": {
+        "title": "Tasks by status",
+        "description": "Tasks in each status group, with Blocked shown on its own."
+      },
+      "tasks-by-priority": {
+        "title": "Tasks by priority",
+        "description": "How many tasks have each priority."
+      },
+      "tasks-over-time": {
+        "title": "Created vs. completed",
+        "description": "Tasks created and completed on each day of the range."
+      },
+      "workload": {
+        "title": "Workload",
+        "description": "Open tasks assigned to each person."
+      },
+      "effort": {
+        "title": "Estimated vs. logged effort",
+        "description": "Estimated and logged time per project."
+      },
+      "overdue-by-project": {
+        "title": "Overdue by project",
+        "description": "Open tasks past their due date in each project."
+      },
+      "time-summary": {
+        "title": "My logged time",
+        "description": "Time you logged on each day of the range."
+      }
+    },
+    "chart": {
+      "showTable": "Show table",
+      "showChart": "Show chart",
+      "empty": "Nothing to show yet",
+      "emptyBody": "There's no data for this chart with the current filters."
+    },
+    "filters": {
+      "from": "From",
+      "to": "To",
+      "project": "Project",
+      "allProjects": "All projects",
+      "team": "Team",
+      "allTeams": "All teams",
+      "assignee": "Assignee",
+      "anyone": "Anyone",
+      "pickProjectFirst": "Choose a project first",
+      "status": "Status",
+      "anyStatus": "Any status",
+      "priority": "Priority",
+      "anyPriority": "Any priority",
+      "active": "Active filters",
+      "remove": "Remove filter: {filter}",
+      "clearAll": "Clear all",
+      "chip": {
+        "range": "{from} – {to}",
+        "project": "Project: {name}",
+        "team": "Team: {name}",
+        "assignee": "Assignee: {name}",
+        "status": "Status: {name}",
+        "priority": "Priority: {name}"
+      }
+    }
+  },
+  "errors": {
+    "unauthorized": "You are not signed in, or your sign-in details are wrong.",
+    "sessionEnded": "Your session has ended. Please sign in again.",
+    "validation": "Some details need attention. Check the highlighted fields.",
+    "badRequest": "The request could not be processed.",
+    "forbidden": "You don't have permission to do this.",
+    "notFound": "This item doesn't exist or you can't see it.",
+    "conflict": "Someone else changed this item. Load the latest version and try again.",
+    "rateLimited": "Too many attempts. Please wait a moment and try again.",
+    "unavailable": "The service is unavailable right now. Nothing was saved.",
+    "loadFailed": "We couldn't load this.",
+    "serviceSaid": "Service message: {detail}",
+    "field": {
+      "invalid": "This value isn't valid.",
+      "key": {
+        "taken": "This key is already used by another project."
+      },
+      "workDate": {
+        "future": "The work date can't be in the future."
+      },
+      "token": {
+        "invalid": "This link is invalid or has expired."
+      },
+      "newPassword": {
+        "weak": "This password doesn't meet the rules."
+      }
+    },
+    "notFoundPage": {
+      "title": "Page not found",
+      "body": "The page you're looking for doesn't exist or you can't see it.",
+      "home": "Go to the dashboard"
+    }
+  },
+  "validation": {
+    "required": "This field is required.",
+    "email": "Enter a valid email address.",
+    "minLength": "Use at least {min} characters.",
+    "maxLength": "Use at most {max} characters.",
+    "durationRange": "Enter between 1 minute and 24 hours.",
+    "durationInvalid": "Enter whole hours and minutes (0–59).",
+    "dateFuture": "The date can't be in the future.",
+    "dateInvalid": "Enter a valid date.",
+    "dateRange": "The start date must be on or before the end date.",
+    "passwordMismatch": "The passwords don't match.",
+    "keyFormat": "Use 2–10 capital letters or digits, starting with a letter.",
+    "number": "Enter a whole number.",
+    "labels": "Use up to 10 labels of 1–30 characters each.",
+    "passwordRules": "The password doesn't meet all the rules below.",
+    "phone": "Enter a valid phone number."
+  },
+  "enums": {
+    "role": {
+      "Admin": "Admin",
+      "ProjectManager": "Project manager",
+      "TeamLeader": "Team leader",
+      "Member": "Member"
+    },
+    "projectStatus": {
+      "New": "New",
+      "Active": "Active",
+      "OnHold": "On hold",
+      "Resolved": "Resolved",
+      "Closed": "Closed",
+      "Archived": "Archived"
+    },
+    "taskStatus": {
+      "New": "New",
+      "ToDo": "To do",
+      "InProgress": "In progress",
+      "InReview": "In review",
+      "Blocked": "Blocked",
+      "Resolved": "Resolved",
+      "Closed": "Closed",
+      "Reopened": "Reopened"
+    },
+    "priority": {
+      "Low": "Low",
+      "Medium": "Medium",
+      "High": "High",
+      "Critical": "Critical"
+    },
+    "historyKind": {
+      "Status": "Status",
+      "Assignment": "Assignment"
+    },
+    "dashboardScope": {
+      "System": "All projects",
+      "Projects": "My projects",
+      "Team": "My teams",
+      "Personal": "My work"
+    }
+  },
+  "users": {
+    "title": "Users",
+    "fields": {
+      "name": "Name",
+      "email": "Email",
+      "firstName": "First name",
+      "lastName": "Last name",
+      "displayName": "Display name",
+      "jobTitle": "Job title",
+      "role": "Role",
+      "status": "Status",
+      "created": "Added",
+      "actions": "Actions"
+    },
+    "filters": {
+      "search": "Search",
+      "searchPlaceholder": "Name or email",
+      "allRoles": "All roles",
+      "anyStatus": "Any status",
+      "active": "Active",
+      "inactive": "Deactivated"
+    },
+    "list": {
+      "you": "(you)",
+      "emptyTitle": "No users found",
+      "emptyBody": "Invite someone to get started.",
+      "emptyFiltered": "No users match these filters. Try another search or clear the filters."
+    },
+    "status": {
+      "active": "Active",
+      "pending": "Invitation pending",
+      "inactive": "Deactivated",
+      "deactivated": "{name} was deactivated and can no longer sign in.",
+      "reactivated": "{name} was reactivated."
+    },
+    "actions": {
+      "resend": "Resend invitation",
+      "deactivate": "Deactivate",
+      "reactivate": "Reactivate"
+    },
+    "invite": {
+      "open": "Invite user",
+      "title": "Invite a user",
+      "body": "They'll get an email with a link to set their password. The link is valid for 72 hours.",
+      "submit": "Send invitation",
+      "done": "Invitation sent to {email}.",
+      "resent": "A new invitation was sent to {email}."
+    },
+    "edit": {
+      "title": "Edit user",
+      "ownRole": "You can't change your own role.",
+      "done": "{name} was updated."
+    },
+    "delete": {
+      "done": "The invitation for {email} was deleted."
+    },
+    "confirm": {
+      "deactivate": {
+        "title": "Deactivate {name}?",
+        "body": "{email} will be signed out and can't sign in until reactivated. Their tasks, comments and time stay as they are.",
+        "confirm": "Deactivate"
+      },
+      "reactivate": {
+        "title": "Reactivate {name}?",
+        "body": "{email} will be able to sign in again.",
+        "confirm": "Reactivate"
+      },
+      "delete": {
+        "title": "Delete {name}?",
+        "body": "The invitation for {email} will be removed and its link will stop working. You can invite this address again later.",
+        "confirm": "Delete user"
+      }
+    },
+    "errors": {
+      "emailTaken": "A user with this email already exists.",
+      "lastAdmin": "The last active Admin can't be deactivated or given another role.",
+      "cannotDelete": "This user is already part of projects or tasks, so they can't be deleted. Deactivate them instead.",
+      "alreadyAccepted": "This user has already accepted the invitation."
+    }
+  },
+  "profile": {
+    "menu": "My profile",
+    "title": "My profile",
+    "subtitle": "Your details, photo, sign-in email, password and email preferences.",
+    "discard": "Discard changes",
+    "fields": {
+      "firstName": "First name",
+      "lastName": "Last name",
+      "displayName": "Display name",
+      "jobTitle": "Job title",
+      "phoneNumber": "Phone number",
+      "preferredLanguage": "Preferred language"
+    },
+    "photo": {
+      "title": "Photo",
+      "hint": "Shown next to your name across the app.",
+      "alt": "Photo of {name}",
+      "upload": "Upload photo",
+      "change": "Change photo",
+      "remove": "Remove photo",
+      "rules": "JPEG, PNG or WebP, up to 2 MB.",
+      "uploaded": "Your photo was updated.",
+      "removed": "Your photo was removed.",
+      "errors": {
+        "type": "Choose a JPEG, PNG or WebP image.",
+        "size": "The photo must be 2 MB or smaller."
+      }
+    },
+    "details": {
+      "title": "Personal details",
+      "displayNameHint": "How your name appears to others.",
+      "languageHint": "Used for emails sent to you.",
+      "languageNotSet": "Not set",
+      "submit": "Save details",
+      "done": "Your details were saved."
+    },
+    "email": {
+      "title": "Sign-in email",
+      "current": "Current email",
+      "new": "New email",
+      "hint": "We'll send a confirmation link to the new address. Your email changes only after you open it.",
+      "submit": "Send confirmation link",
+      "sent": "A confirmation link was sent to {email}.",
+      "pending": "Waiting for confirmation of <email></email>. Open the link sent to that address to finish the change.",
+      "same": "This is already your email.",
+      "taken": "This email address is already in use."
+    },
+    "password": {
+      "title": "Password",
+      "hint": "You'll stay signed in on this device. Other devices will need the new password.",
+      "current": "Current password",
+      "new": "New password",
+      "confirm": "Confirm new password",
+      "submit": "Change password",
+      "done": "Your password was changed.",
+      "wrongCurrent": "The current password is incorrect."
+    },
+    "notifications": {
+      "title": "Email notifications",
+      "hint": "Choose which optional emails you receive.",
+      "none": "There are no optional emails to choose from.",
+      "essential": "Invitations, password resets, email changes and task assignments are always sent.",
+      "submit": "Save preferences",
+      "done": "Your email preferences were saved.",
+      "categories": {
+        "DueDateReminder": {
+          "label": "Due date reminders",
+          "body": "A reminder before a task assigned to you is due."
+        },
+        "ProjectMembership": {
+          "label": "Project membership",
+          "body": "When you are added to or removed from a project."
+        }
+      }
+    }
+  }
+}

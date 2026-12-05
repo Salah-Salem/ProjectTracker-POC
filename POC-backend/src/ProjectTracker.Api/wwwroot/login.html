@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign in · Project Tracker</title>
+<style>
+  :root { color-scheme: light dark; --accent: #2563eb; --muted: #6b7280; --err: #b91c1c; --ok: #15803d; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; font: 15px/1.5 "Segoe UI", system-ui, sans-serif; background: Canvas; color: CanvasText; }
+  main { width: min(400px, 92vw); padding: 32px; border: 1px solid color-mix(in srgb, CanvasText 15%, transparent); border-radius: 12px; }
+  h1 { margin: 0 0 4px; font-size: 22px; }
+  p.sub { margin: 0 0 24px; color: var(--muted); }
+  .banner { margin: 0 0 18px; padding: 10px 12px; border-radius: 8px; font-size: 14px; color: var(--ok); background: color-mix(in srgb, var(--ok) 12%, transparent); }
+  label { display: block; margin: 14px 0 4px; font-weight: 600; font-size: 13px; }
+  input { width: 100%; padding: 9px 11px; font: inherit; border: 1px solid color-mix(in srgb, CanvasText 25%, transparent); border-radius: 8px; background: Field; color: FieldText; }
+  input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  button { width: 100%; margin-top: 22px; padding: 10px; font: inherit; font-weight: 600; color: #fff; background: var(--accent); border: 0; border-radius: 8px; cursor: pointer; }
+  button:disabled { opacity: .6; cursor: default; }
+  .msg { margin-top: 16px; font-size: 14px; color: var(--err); }
+  .alt { margin-top: 20px; text-align: center; font-size: 14px; color: var(--muted); }
+  a { color: var(--accent); }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <section id="signin">
+    <h1>Sign in</h1>
+    <p class="sub">Welcome back to Project Tracker.</p>
+    <p class="banner" id="activated" hidden>Your account is activated. Sign in with your new password.</p>
+    <form id="form" novalidate>
+      <label for="email">Email</label>
+      <input id="email" type="email" required autocomplete="username">
+      <label for="password">Password</label>
+      <input id="password" type="password" required autocomplete="current-password">
+      <button id="submit" type="submit">Sign in</button>
+      <div id="msg" class="msg" role="alert" aria-live="assertive"></div>
+    </form>
+    <p class="alt">New here? <a href="/register">Create an account</a></p>
+  </section>
+  <section id="done" hidden>
+    <h1>You're signed in</h1>
+    <p class="sub" id="who"></p>
+    <p class="alt"><a href="/swagger">Open the API explorer</a> · <a href="#" id="signout">Sign out</a></p>
+  </section>
+</main>
+<script>
+  const params = new URLSearchParams(location.search);
+  const form = document.getElementById('form'), msg = document.getElementById('msg'), submit = document.getElementById('submit');
+  if (params.get('activated') === '1') document.getElementById('activated').hidden = false;
+  if (params.get('email')) { form.email.value = params.get('email'); form.password.focus(); }
+
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    const email = form.email.value.trim(), password = form.password.value;
+    if (!email || !password) return (msg.textContent = 'Enter your email and password.');
+    submit.disabled = true; msg.textContent = '';
+    try {
+      const res = await fetch('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password }) });
+      if (res.ok) {
+        const tokens = await res.json();
+        sessionStorage.setItem('pt.accessToken', tokens.accessToken);
+        sessionStorage.setItem('pt.refreshToken', tokens.refreshToken);
+        await showSignedIn(tokens.accessToken);
+        return;
+      }
+      msg.textContent = res.status === 429 ? 'Too many attempts. Wait a minute and try again.' : 'The email or password is incorrect.';
+    } catch { msg.textContent = 'Could not reach the server. Try again.'; }
+    submit.disabled = false;
+  });
+
+  async function showSignedIn(token) {
+    const res = await fetch('/api/auth/me', { headers: { Authorization: 'Bearer ' + token } });
+    const me = res.ok ? await res.json() : null;
+    document.getElementById('who').textContent = me ? `${me.displayName} (${me.email}) · ${me.role}` : '';
+    document.getElementById('signin').hidden = true;
+    document.getElementById('done').hidden = false;
+    history.replaceState(null, '', location.pathname);
+  }
+
+  document.getElementById('signout').addEventListener('click', async e => {
+    e.preventDefault();
+    const token = sessionStorage.getItem('pt.accessToken');
+    if (token) await fetch('/api/auth/logout', { method: 'POST', headers: { Authorization: 'Bearer ' + token } }).catch(() => {});
+    sessionStorage.clear();
+    location.replace('/login');
+  });
+</script>
+</body>
+</html>

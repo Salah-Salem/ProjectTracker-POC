@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Innermost layer: entities, enums and business rules. References no other project. -->
+  <PropertyGroup>
+    <RootNamespace>ProjectTracker.Domain</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- AppUser extends IdentityUser; this package holds only the Identity entity types. -->
+    <PackageReference Include="Microsoft.Extensions.Identity.Stores" Version="11.0.0" />
+  </ItemGroup>
+
+</Project>
