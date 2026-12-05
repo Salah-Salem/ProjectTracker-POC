@@ -1,5 +1,5 @@
 import { createStore } from 'zustand/vanilla';
-import { createJSONStorage, persist } from 'zustand/middleware';
+import { createJSONStorage, persist, type PersistStorage } from 'zustand/middleware';
 import { LOCALE_COOKIE, dirOf, type Locale } from 'i18n/locale';
 
 // data-model.md §9 — client UI preferences only (no server data, no URL state).
@@ -32,8 +32,21 @@ export function applyTheme(theme: Theme): void {
   document.documentElement.classList.toggle('dark', dark);
 }
 
-export const createUiStore = (init: UiState = defaultUiState) =>
-  createStore<UiStore>()(
+type PersistedUi = Pick<UiState, 'theme' | 'sidebarCollapsed'>;
+
+export const createUiStore = (init: UiState = defaultUiState) => {
+  // persist writes on every set(). Any set() before rehydrate() (e.g. MobileNav closing itself on mount,
+  // which runs before StoreProvider's effect) would overwrite the saved prefs with the defaults, so
+  // writes are ignored until the stored state has been read back.
+  let hydrated = false;
+  const base = createJSONStorage<PersistedUi>(() => localStorage);
+  const storage: PersistStorage<PersistedUi> | undefined = base && {
+    getItem: base.getItem,
+    removeItem: base.removeItem,
+    setItem: (name, value) => (hydrated ? base.setItem(name, value) : undefined),
+  };
+
+  return createStore<UiStore>()(
     persist(
       (set) => ({
         ...init,
@@ -53,12 +66,16 @@ export const createUiStore = (init: UiState = defaultUiState) =>
       {
         name: UI_STORAGE_KEY,
         version: 1,
-        storage: createJSONStorage(() => localStorage),
-        partialize: (s) => ({ theme: s.theme, sidebarCollapsed: s.sidebarCollapsed }),
+        storage,
+        partialize: (s): PersistedUi => ({ theme: s.theme, sidebarCollapsed: s.sidebarCollapsed }),
         // Hydrated by StoreProvider after mount, so the server and first client render match.
         skipHydration: true,
+        onRehydrateStorage: () => () => {
+          hydrated = true;
+        },
       },
     ),
   );
+};
 
 export type UiStoreApi = ReturnType<typeof createUiStore>;

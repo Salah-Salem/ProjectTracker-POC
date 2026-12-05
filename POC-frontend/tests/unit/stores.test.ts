@@ -12,8 +12,9 @@ describe('ui store', () => {
     expect(s.mobileNavOpen).toBe(false);
   });
 
-  it('persists only theme and sidebarCollapsed under pt-ui (version 1)', () => {
+  it('persists only theme and sidebarCollapsed under pt-ui (version 1)', async () => {
     const store = createUiStore();
+    await store.persist.rehydrate();
     store.getState().setTheme('dark');
     store.getState().toggleSidebar();
     store.getState().setMobileNav(true);
@@ -21,6 +22,16 @@ describe('ui store', () => {
     const saved = JSON.parse(window.localStorage.getItem('pt-ui')!);
     expect(saved.version).toBe(1);
     expect(saved.state).toEqual({ theme: 'dark', sidebarCollapsed: true });
+  });
+
+  it('does not overwrite saved preferences with defaults when set() runs before rehydrate', async () => {
+    window.localStorage.setItem('pt-ui', JSON.stringify({ state: { theme: 'light', sidebarCollapsed: true }, version: 1 }));
+    const store = createUiStore();
+    store.getState().setMobileNav(false); // MobileNav's mount effect runs before StoreProvider's rehydrate
+    await store.persist.rehydrate();
+    expect(store.getState().theme).toBe('light');
+    expect(store.getState().sidebarCollapsed).toBe(true);
+    expect(JSON.parse(window.localStorage.getItem('pt-ui')!).state.theme).toBe('light');
   });
 
   it('rehydrates persisted preferences', async () => {
