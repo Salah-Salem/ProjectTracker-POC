@@ -6,7 +6,7 @@ import { invalidate } from 'lib/api/invalidate';
 import { qk } from 'lib/api/query-keys';
 import type { CreateTaskRequest, Priority, Task, TaskStatus, UpdateTaskRequest } from 'lib/api/types';
 
-export const TASK_PAGE_SIZE = 20;
+export const TASK_PAGE_SIZE = 10;
 export const TASK_SORTS = ['key', 'dueDate', 'priority', 'status', 'createdAt'] as const;
 export type TaskSortField = (typeof TASK_SORTS)[number];
 export type TaskSort = TaskSortField | `-${TaskSortField}`;

@@ -5,7 +5,7 @@ import { api, unwrap } from 'lib/api/client';
 import { invalidate } from 'lib/api/invalidate';
 import { qk } from 'lib/api/query-keys';
 
-export const TIME_PAGE_SIZE = 20;
+export const TIME_PAGE_SIZE = 10;
 export type TimeLogBody = { workDate: string; durationMinutes: number; description: string | null };
 export type MyTimeFilters = { from: string; to: string; page: number };
 

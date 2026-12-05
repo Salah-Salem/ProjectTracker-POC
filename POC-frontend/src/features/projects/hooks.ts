@@ -6,7 +6,7 @@ import { invalidate } from 'lib/api/invalidate';
 import { qk } from 'lib/api/query-keys';
 import type { CreateProjectRequest, ProjectStatus } from 'lib/api/types';
 
-export const PROJECT_PAGE_SIZE = 20;
+export const PROJECT_PAGE_SIZE = 10;
 
 export type ProjectFilters = { search?: string; status?: ProjectStatus; page?: number };
 

@@ -23,7 +23,7 @@ export function Tabs<K extends string>({ items, value, onChange, label }: { item
     refs.current[next]?.focus();
   };
   return (
-    <div role="tablist" aria-label={label} onKeyDown={onKeyDown} className="flex gap-1 overflow-x-auto border-b border-gray-200 dark:border-navy-700">
+    <div role="tablist" aria-label={label} onKeyDown={onKeyDown} className="flex gap-1 overflow-x-auto border-b border-gray-200 dark:border-navy-700 overflow-hidden">
       {items.map((item, i) => {
         const selected = item.key === value;
         return (

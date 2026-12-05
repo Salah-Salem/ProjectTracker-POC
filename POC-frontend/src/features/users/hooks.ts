@@ -6,7 +6,7 @@ import { qk } from 'lib/api/query-keys';
 import type { Role } from 'lib/api/types';
 
 // Admin user management: GET/POST /api/users, PUT/DELETE /api/users/{id}, PATCH …/status, POST …/invitation.
-export const USER_PAGE_SIZE = 20;
+export const USER_PAGE_SIZE = 10;
 export type UserFilters = { search?: string; role?: Role; isActive?: boolean; page?: number };
 export type InviteValues = { email: string; firstName: string; lastName: string; jobTitle?: string; role: Role };
 export type EditValues = { firstName: string; lastName: string; displayName: string; jobTitle?: string | null; role: Role };

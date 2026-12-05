@@ -4,7 +4,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { api, unwrap } from 'lib/api/client';
 import { qk } from 'lib/api/query-keys';
 
-export const MY_PAGE_SIZE = 20;
+export const MY_PAGE_SIZE = 10;
 
 export function useMyTasks(includeDone: boolean, page: number) {
   return useQuery({
