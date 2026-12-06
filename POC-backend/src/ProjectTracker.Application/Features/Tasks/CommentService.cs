@@ -35,7 +35,8 @@ public sealed class CommentService(IAppDbContext db, AccessService access, INoti
 
         var author = await db.Users.FirstAsync(u => u.Id == access.CallerId, ct);
         var snippet = content.Length <= SnippetLength ? content : content[..SnippetLength] + "…";
-        notifications.Notify([task.AssigneeId, task.ReporterId], access.CallerId, NotificationType.TaskCommented,
+        var leaderIds = await TeamLeadersToNotifyAsync(task, access.CallerId, ct);
+        notifications.Notify([task.AssigneeId, task.ReporterId, .. leaderIds], access.CallerId, NotificationType.TaskCommented,
             $"New comment on {task.Key}", $"{author.DisplayName} commented on {task.Key}: {snippet}", NotificationEntities.Task, task.Id);
         await db.SaveChangesAsync(ct);
 
@@ -72,6 +73,17 @@ public sealed class CommentService(IAppDbContext db, AccessService access, INoti
         await db.SaveChangesAsync(ct);
         return Result.Ok();
     }
+
+    /// <summary>
+    /// Leaders of the project's active teams that either own the task or have the commenter as an
+    /// active member. The publisher drops the commenter, so a leader commenting is never self-notified.
+    /// </summary>
+    private async Task<List<string?>> TeamLeadersToNotifyAsync(WorkTask task, string commenterId, CancellationToken ct) =>
+        await db.Teams.AsNoTracking()
+            .Where(t => t.ProjectId == task.ProjectId && !t.IsArchived && t.TeamLeaderId != null
+                && (t.Id == task.TeamId || t.Members.Any(m => m.UserId == commenterId && m.IsActive)))
+            .Select(t => t.TeamLeaderId)
+            .ToListAsync(ct);
 
     private bool IsEditableByCaller(TaskComment c) =>
         !c.IsDeleted && c.AuthorId == access.CallerId && db.UtcNow - c.CreatedAt <= TaskComment.EditWindow;

@@ -60,7 +60,7 @@ public class US6_NotificationTests(TrackerFactory factory) : IClassFixture<Track
             (NotificationType.TaskUnassigned, task.Id, [alice.Id]),
             (NotificationType.TaskStatusChanged, task.Id, [bob.Id]),            // reporter is the actor
             (NotificationType.TaskDueDateChanged, task.Id, [bob.Id]),
-            (NotificationType.TaskCommented, task.Id, [bob.Id, s.Pm.Id]),       // author alice excluded
+            (NotificationType.TaskCommented, task.Id, [bob.Id, s.Pm.Id, leader.Id]), // author alice excluded; team leader included
             (NotificationType.TaskSelfAssigned, selfTask.Id, [s.Pm.Id, leader.Id]),
             (NotificationType.ProjectMemberAdded, s.Project.Id, [leader.Id, alice.Id, bob.Id]),
             (NotificationType.TeamMemberAdded, s.Project.Id, [alice.Id]),

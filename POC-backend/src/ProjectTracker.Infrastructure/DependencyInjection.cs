@@ -1,4 +1,6 @@
+using System.Text.Json.Serialization;
 using Microsoft.Data.Sqlite;
+using ProjectTracker.Infrastructure.Realtime;
 using Microsoft.EntityFrameworkCore;
 
 namespace ProjectTracker.Infrastructure;
@@ -17,7 +19,8 @@ public static class DependencyInjection
                 ?? "Data Source=App_Data/projecttracker.db;Foreign Keys=True;Default Timeout=30");
             if (!Path.IsPathRooted(csb.DataSource))
                 csb.DataSource = Path.Combine(env.ContentRootPath, csb.DataSource);
-            options.UseSqlite(csb.ToString());
+            options.UseSqlite(csb.ToString())
+                .AddInterceptors(sp.GetRequiredService<RealtimeNotificationInterceptor>());
         });
         // One scoped context per request: services, notifications and the outbox share it.
         services.AddScoped<IAppDbContext>(sp => sp.GetRequiredService<AppDbContext>());
@@ -31,6 +34,9 @@ public static class DependencyInjection
 
         // ---- Notifications, files ----
         services.AddScoped<INotificationPublisher, NotificationPublisher>();
+        // Real-time push (SignalR): payloads use the REST contract's camelCase + string enums.
+        services.AddSignalR().AddJsonProtocol(o => o.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+        services.AddScoped<RealtimeNotificationInterceptor>();
         services.AddSingleton<IPhotoStorage, PhotoStorage>();
 
         // ---- Email and background jobs (research R9, R10) ----

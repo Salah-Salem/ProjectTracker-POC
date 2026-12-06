@@ -29,6 +29,8 @@ export type TimeSummary = S['TimeSummary'];
 export type DashboardSummary = S['DashboardSummary'];
 export type ChartData = S['ChartData'];
 export type UserPage = S['UserPage'];
+export type Notification = S['Notification'];
+export type NotificationPage = S['NotificationPage'];
 
 export type CreateProjectRequest = S['CreateProjectRequest'];
 export type CreateTaskRequest = S['CreateTaskRequest'];

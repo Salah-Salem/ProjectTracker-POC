@@ -28,4 +28,7 @@ export const qk = {
   usersAll: () => ['users'] as const,
   assignableUsers: () => ['users', 'assignable'] as const,
   userPhoto: (id: string) => ['user-photo', id] as const,
+  notifications: (filters: Filters = {}) => ['notifications', filters] as const,
+  notificationsAll: () => ['notifications'] as const,
+  unreadNotifications: () => ['notifications', 'unread-count'] as const,
 };

@@ -1,3 +1,5 @@
+using ProjectTracker.Infrastructure.Realtime;
+
 namespace ProjectTracker.Api.Extensions;
 
 public static class EndpointRouteBuilderExtensions
@@ -19,6 +21,9 @@ public static class EndpointRouteBuilderExtensions
         app.MapNotificationEndpoints();
         app.MapAdminEndpoints();
         app.MapDashboardEndpoints();
+
+        // Real-time notifications; reached through the web BFF (/bff/hubs/notifications).
+        app.MapHub<NotificationHub>(NotificationHub.Path).RequireAuthorization();
         return app;
     }
 }

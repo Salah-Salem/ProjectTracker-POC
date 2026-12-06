@@ -808,5 +808,15 @@
         }
       }
     }
+  },
+  "notifications": {
+    "bell": "Notifications",
+    "bellUnread": "Notifications, {count} unread",
+    "title": "Notifications",
+    "markAllRead": "Mark all as read",
+    "empty": "You have no notifications yet.",
+    "loadFailed": "Could not load notifications.",
+    "unread": "unread",
+    "received": "New notification: {title}"
   }
 }
