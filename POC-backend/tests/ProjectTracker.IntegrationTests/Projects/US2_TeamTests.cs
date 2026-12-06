@@ -94,15 +94,72 @@ public class US2_TeamTests(TrackerFactory factory) : IClassFixture<TrackerFactor
 
     // Scenario 3 and 4
     [Fact]
-    public async Task TeamMembers_MustBeProjectMembers_AndUnique()
+    public async Task TeamMembers_FromOutsideProject_JoinIt_WhenAddedByManager()
+    {
+        var admin = await factory.AdminClientAsync();
+        var (project, _, pmClient) = await SetupAsync();
+        var outsider = await factory.CreateUserAsync(SystemRole.Member);
+        var inactive = await factory.CreateUserAsync(SystemRole.Member);
+        await admin.PatchAsJsonAsync($"/api/users/{inactive.Id}/status", new { isActive = false }).ShouldBe(HttpStatusCode.NoContent);
+        var team = await (await pmClient.PostAsJsonAsync($"/api/projects/{project.Id}/teams", new { name = "Backend" })).ReadAsync<TeamResponse>();
+
+        await pmClient.PostAsJsonAsync($"/api/teams/{team.Id}/members", new { userId = inactive.Id }).ShouldBe(HttpStatusCode.BadRequest);
+        var added = await (await pmClient.PostAsJsonAsync($"/api/teams/{team.Id}/members", new { userId = outsider.Id })
+            .ShouldBe(HttpStatusCode.Created)).ReadAsync<MemberResponse>();
+        Assert.Equal(outsider.Id, added.User.Id);
+
+        var members = await (await pmClient.GetAsync($"/api/projects/{project.Id}/members")).ReadAsync<List<MemberResponse>>();
+        var joined = Assert.Single(members, m => m.User.Id == outsider.Id);
+        Assert.Contains(joined.Teams, t => t.Id == team.Id);
+        Assert.True(await factory.WithDbAsync(db => db.Notifications.AnyAsync(n => n.RecipientId == outsider.Id && n.Type == NotificationType.ProjectMemberAdded)));
+    }
+
+    [Fact]
+    public async Task TeamLeader_CannotAddUserOutsideProject()
+    {
+        var (project, _, pmClient) = await SetupAsync();
+        var (leader, leaderClient) = await factory.CreateUserClientAsync(SystemRole.TeamLeader);
+        var outsider = await factory.CreateUserAsync(SystemRole.Member);
+        await pmClient.PostAsJsonAsync($"/api/projects/{project.Id}/members", new { userId = leader.Id }).ShouldBe(HttpStatusCode.Created);
+        var team = await (await pmClient.PostAsJsonAsync($"/api/projects/{project.Id}/teams", new { name = "Mobile", teamLeaderId = leader.Id }))
+            .ReadAsync<TeamResponse>();
+
+        await leaderClient.PostAsJsonAsync($"/api/teams/{team.Id}/members", new { userId = outsider.Id }).ShouldBe(HttpStatusCode.Conflict);
+        Assert.False(await factory.WithDbAsync(db => db.ProjectMembers.AnyAsync(m => m.ProjectId == project.Id && m.UserId == outsider.Id)));
+    }
+
+    [Fact]
+    public async Task AssignableUsers_AreActiveNonAdmins_ForAdminsAndManagersOnly()
+    {
+        var admin = await factory.AdminClientAsync();
+        var (_, _, pmClient) = await SetupAsync();
+        var member = await factory.CreateUserAsync(SystemRole.Member);
+        var otherAdmin = await factory.CreateUserAsync(SystemRole.Admin);
+        var inactive = await factory.CreateUserAsync(SystemRole.Member);
+        await admin.PatchAsJsonAsync($"/api/users/{inactive.Id}/status", new { isActive = false }).ShouldBe(HttpStatusCode.NoContent);
+
+        foreach (var client in new[] { admin, pmClient })
+        {
+            var users = await (await client.GetAsync("/api/users/assignable").ShouldBe(HttpStatusCode.OK)).ReadAsync<List<AssignableUserResponse>>();
+            Assert.Contains(users, u => u.User.Id == member.Id && u.Role == SystemRole.Member);
+            Assert.DoesNotContain(users, u => u.User.Id == otherAdmin.Id || u.User.Id == inactive.Id);
+            Assert.DoesNotContain(users, u => u.Role == SystemRole.Admin);
+        }
+
+        var (_, leaderClient) = await factory.CreateUserClientAsync(SystemRole.TeamLeader);
+        var (_, memberClient) = await factory.CreateUserClientAsync(SystemRole.Member);
+        await leaderClient.GetAsync("/api/users/assignable").ShouldBe(HttpStatusCode.Forbidden);
+        await memberClient.GetAsync("/api/users/assignable").ShouldBe(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task TeamMembers_AreUnique()
     {
         var (project, _, pmClient) = await SetupAsync();
         var member = await factory.CreateUserAsync(SystemRole.Member);
-        var outsider = await factory.CreateUserAsync(SystemRole.Member);
         await pmClient.PostAsJsonAsync($"/api/projects/{project.Id}/members", new { userId = member.Id }).ShouldBe(HttpStatusCode.Created);
         var team = await (await pmClient.PostAsJsonAsync($"/api/projects/{project.Id}/teams", new { name = "Backend" })).ReadAsync<TeamResponse>();
 
-        await pmClient.PostAsJsonAsync($"/api/teams/{team.Id}/members", new { userId = outsider.Id }).ShouldBe(HttpStatusCode.Conflict);
         await pmClient.PostAsJsonAsync($"/api/teams/{team.Id}/members", new { userId = member.Id }).ShouldBe(HttpStatusCode.Created);
         await pmClient.PostAsJsonAsync($"/api/teams/{team.Id}/members", new { userId = member.Id }).ShouldBe(HttpStatusCode.Conflict);
 

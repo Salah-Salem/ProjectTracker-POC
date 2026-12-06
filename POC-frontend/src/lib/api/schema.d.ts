@@ -476,6 +476,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/users/assignable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Admin or Project Manager. Active non-Admin users to pick when assigning a task or adding a team member. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Users */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AssignableUser"][];
+                    };
+                };
+                403: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/users/{id}": {
         parameters: {
             query?: never;
@@ -1418,7 +1455,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Admin, PM, or this team's leader. User must be an active project member. */
+        /** Admin, PM, or this team's leader. A Team Leader may add active project members only; for an Admin/PM, an active user outside the project joins it in the same request. */
         post: {
             parameters: {
                 query?: never;
@@ -1785,7 +1822,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Admin/PM (any active project member) or Team Leader (own team members). null unassigns. */
+        /** Admin/PM (any active user; one outside the project joins it in the same request) or Team Leader (own team members). null unassigns. */
         patch: {
             parameters: {
                 query?: never;
@@ -2886,6 +2923,10 @@ export interface components {
             id: string;
             displayName: string;
             email: string;
+        };
+        AssignableUser: {
+            user: components["schemas"]["UserSummary"];
+            role: components["schemas"]["SystemRole"];
         };
         User: {
             id: string;

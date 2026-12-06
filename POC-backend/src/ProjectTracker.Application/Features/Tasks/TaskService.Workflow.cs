@@ -57,6 +57,10 @@ public sealed partial class TaskService
     {
         var isActiveMember = assigneeId is not null && await db.ProjectMembers.AnyAsync(m =>
             m.ProjectId == task.ProjectId && m.UserId == assigneeId && m.IsActive && m.User!.IsActive, ct);
+        // Admins and the PM may pick any active user: a non-member joins the project in the same save.
+        // Team Leaders can't add project members (FR-014), so they stay limited to their team.
+        if (!isActiveMember && assigneeId is not null && ctx.CanManage && AccessService.CanEditTask(ctx, task))
+            isActiveMember = (await membership.EnsureMemberAsync(ctx.Project, assigneeId, ct)).IsSuccess;
         var inTaskTeam = assigneeId is not null && task.TeamId is { } teamId &&
             await db.TeamMembers.AnyAsync(m => m.TeamId == teamId && m.UserId == assigneeId && m.IsActive, ct);
         return AccessService.CanAssign(ctx, task, assigneeId, isActiveMember, inTaskTeam);

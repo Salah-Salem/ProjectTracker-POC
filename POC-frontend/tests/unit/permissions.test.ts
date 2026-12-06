@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as can from 'lib/permissions';
-import type { Me, MemberLike, ProjectLike, TaskLike, TeamLike } from 'lib/permissions';
+import type { Me, MemberLike, PersonOption, ProjectLike, TaskLike, TeamLike } from 'lib/permissions';
 
 // data-model.md §3 — every capability rule, across the four roles.
 const admin: Me = { id: 'admin', role: 'Admin' };
@@ -26,12 +26,20 @@ const task = (over: Partial<TaskLike> = {}): TaskLike => ({
   allowSelfAssignment: false,
   ...over,
 });
-const members: MemberLike[] = [
-  { user: { id: 'pm' }, teams: [] },
-  { user: { id: 'tl' }, teams: [{ id: 1 }] },
-  { user: { id: 'mem' }, teams: [{ id: 1 }] },
-  { user: { id: 'x' }, teams: [{ id: 2 }] },
+const person = (id: string, role: PersonOption['role'], teamIds: number[] = []): PersonOption & MemberLike => ({
+  user: { id, displayName: id },
+  role,
+  teams: teamIds.map((tid) => ({ id: tid })),
+});
+const members = [
+  person('pm', 'ProjectManager'),
+  person('tl', 'TeamLeader', [1]),
+  person('mem', 'Member', [1]),
+  person('x', 'Member', [2]),
+  person('adm', 'Admin', [1]),
 ];
+/** /api/users/assignable never includes Admins, but the rule filters them anyway. */
+const everyone: PersonOption[] = [...members.filter((m) => m.role !== 'Admin'), person('out', 'Member'), person('adm2', 'Admin')];
 
 describe('project capabilities', () => {
   it('isProjectPm / leadsTeam', () => {
@@ -138,9 +146,14 @@ describe('task capabilities', () => {
     expect(can.canAssign(tl, project(), teams, task({ teamId: 2 }))).toBe(false);
     expect(can.canAssign(member, project(), teams, task())).toBe(false);
 
+    // Admins are never offered; until the full list loads, managers get the project members.
     expect(can.assigneeOptions(pm, project(), teams, members, task()).map((m) => m.user.id)).toEqual(['pm', 'tl', 'mem', 'x']);
-    expect(can.assigneeOptions(tl, project(), teams, members, task({ teamId: 1 })).map((m) => m.user.id)).toEqual(['tl', 'mem']);
-    expect(can.assigneeOptions(member, project(), teams, members, task())).toEqual([]);
+    // Admin/PM: every active non-Admin user, including people outside the project.
+    expect(can.assigneeOptions(pm, project(), teams, members, task(), everyone).map((m) => m.user.id)).toEqual(['pm', 'tl', 'mem', 'x', 'out']);
+    expect(can.assigneeOptions(admin, project(), teams, members, task(), everyone).map((m) => m.user.id)).toContain('out');
+    // TL: own team's members only, even when the full list is around.
+    expect(can.assigneeOptions(tl, project(), teams, members, task({ teamId: 1 }), everyone).map((m) => m.user.id)).toEqual(['tl', 'mem']);
+    expect(can.assigneeOptions(member, project(), teams, members, task(), everyone)).toEqual([]);
   });
 
   it('canSelfAssign: unassigned, open for self-assignment, not resolved or closed', () => {
@@ -172,6 +185,26 @@ describe('comment and time-log capabilities', () => {
     expect(can.canEditTimeLog(member, log('x', '2026-12-09T12:00:00Z'), now)).toBe(false);
     expect(can.canEditTimeLog(pm, log('x', '2026-12-09T12:00:00Z'), now)).toBe(false);
     expect(can.canEditTimeLog(admin, log('x', '2020-01-01T00:00:00Z'), now)).toBe(true);
+  });
+});
+
+describe('team member candidates', () => {
+  const team = { id: 1, teamLeader: { id: 'tl' }, isArchived: false };
+  const onTeam = [{ user: { id: 'tl' } }, { user: { id: 'mem' } }];
+
+  it('Admin/PM: every active non-Admin user not already on the team', () => {
+    expect(can.teamMemberCandidates(pm, project(), team, onTeam, members, everyone).map((p) => p.user.id)).toEqual(['pm', 'x', 'out']);
+    expect(can.teamMemberCandidates(admin, project(), team, onTeam, members, everyone).map((p) => p.user.id)).toEqual(['pm', 'x', 'out']);
+  });
+
+  it('Team Leader of the team: project members only, never Admins', () => {
+    expect(can.teamMemberCandidates(tl, project(), team, onTeam, members, everyone).map((p) => p.user.id)).toEqual(['pm', 'x']);
+  });
+
+  it('nobody else, and nothing on archived teams', () => {
+    expect(can.teamMemberCandidates(member, project(), team, onTeam, members, everyone)).toEqual([]);
+    expect(can.teamMemberCandidates(tl, project(), { ...team, teamLeader: { id: 'someone' } }, onTeam, members, everyone)).toEqual([]);
+    expect(can.teamMemberCandidates(pm, project(), { ...team, isArchived: true }, onTeam, members, everyone)).toEqual([]);
   });
 });
 

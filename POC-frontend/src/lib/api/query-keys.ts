@@ -26,5 +26,6 @@ export const qk = {
   dashboardAll: () => ['dashboard'] as const,
   users: (filters: Filters = {}) => ['users', filters] as const,
   usersAll: () => ['users'] as const,
+  assignableUsers: () => ['users', 'assignable'] as const,
   userPhoto: (id: string) => ['user-photo', id] as const,
 };

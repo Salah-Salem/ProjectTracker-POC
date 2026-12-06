@@ -24,6 +24,16 @@ export function useUsers(filters: UserFilters) {
   });
 }
 
+/** Active non-Admin users an Admin/PM can assign work to (GET /api/users/assignable; 403 for anyone else). */
+export function useAssignableUsers(enabled: boolean) {
+  return useQuery({
+    queryKey: qk.assignableUsers(),
+    queryFn: () => unwrap(api.GET('/api/users/assignable')),
+    enabled,
+    staleTime: 60_000,
+  });
+}
+
 /** Every user mutation refreshes the list; role and status changes can affect `me` too. */
 function useInvalidateUsers() {
   const qc = useQueryClient();

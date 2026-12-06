@@ -6,9 +6,10 @@ import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { MdArchive, MdChevronLeft, MdPersonAdd } from 'react-icons/md';
 import { isApiError } from 'lib/api/client';
-import type { Member, ProjectDetail, TeamDetail as Team } from 'lib/api/types';
+import type { ProjectDetail, TeamDetail as Team } from 'lib/api/types';
 import { errorMessageKey } from 'lib/forms';
-import { canManageTeamMembers, canManageTeams, type Me } from 'lib/permissions';
+import { canManageTeamMembers, canManageTeams, managesProject, teamMemberCandidates, type Me, type PersonOption } from 'lib/permissions';
+import { useAssignableUsers } from 'features/users/hooks';
 import { useFormat } from 'lib/use-format';
 import { useCurrentUser } from 'features/auth/me';
 import { useProject, useProjectMembers } from 'features/projects/hooks';
@@ -42,6 +43,10 @@ function Loaded({ team, project, me }: { team: Team; project: ProjectDetail; me:
   const canEdit = canManageTeams(me, project) && !team.isArchived;
   const canEditMembers = canManageTeamMembers(me, project, team);
   const members = useProjectMembers(project.id, canEdit || canEditMembers);
+  // Admin/PM may add any active non-Admin user (the service adds them to the project); a TL only project members.
+  const everyone = useAssignableUsers(canEditMembers && managesProject(me, project));
+  const candidatesReady = !!members.data && (!managesProject(me, project) || !!everyone.data);
+  const candidates = candidatesReady ? teamMemberCandidates(me, project, team, team.members ?? [], members.data ?? [], everyone.data) : undefined;
   const [editing, setEditing] = useState(false);
 
   return (
@@ -97,7 +102,7 @@ function Loaded({ team, project, me }: { team: Team; project: ProjectDetail; me:
         </dl>
       </Card>
 
-      <MembersCard team={team} canEditMembers={canEditMembers} projectMembers={members.data} />
+      <MembersCard team={team} canEditMembers={canEditMembers} candidates={candidates} anyUser={managesProject(me, project)} />
 
       {canEdit && members.data && (
         <TeamFormDialog mode="edit" team={team} open={editing} onClose={() => setEditing(false)} projectId={project.id} members={members.data} />
@@ -106,20 +111,20 @@ function Loaded({ team, project, me }: { team: Team; project: ProjectDetail; me:
   );
 }
 
-function MembersCard({ team, canEditMembers, projectMembers }: { team: Team; canEditMembers: boolean; projectMembers?: Member[] }) {
+function MembersCard({ team, canEditMembers, candidates, anyUser }: { team: Team; canEditMembers: boolean; candidates?: PersonOption[]; anyUser: boolean }) {
   const t = useTranslations('teams');
   const fmt = useFormat();
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState<TeamMemberRow | null>(null);
   const rows = team.members ?? [];
-  const candidates = (projectMembers ?? []).filter((m) => !rows.some((r) => r.user.id === m.user.id));
+  // const candidates = (projectMembers ?? []).filter((m) => !rows.some((r) => r.user.id === m.user.id));
 
   return (
     <Card>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-lg font-bold text-navy-700 dark:text-white">{t('members.title')}</h2>
         {canEditMembers && (
-          <Button size="sm" onClick={() => setAdding(true)} disabled={!projectMembers}>
+          <Button size="sm" onClick={() => setAdding(true)} disabled={!canEditMembers}>
             <MdPersonAdd aria-hidden="true" className="h-4 w-4" />
             {t('members.add')}
           </Button>
@@ -174,18 +179,19 @@ function MembersCard({ team, canEditMembers, projectMembers }: { team: Team; can
           </table>
         </div>
       )}
-      {canEditMembers && <AddMemberDialog open={adding} onClose={() => setAdding(false)} team={team} candidates={candidates} />}
+      {canEditMembers && candidates && <AddMemberDialog open={adding} onClose={() => setAdding(false)} team={team} candidates={candidates} anyUser={anyUser} />}
       {canEditMembers && <RemoveMemberDialog member={removing} onClose={() => setRemoving(null)} team={team} />}
     </Card>
   );
 }
 
-function AddMemberDialog({ open, onClose, team, candidates }: { open: boolean; onClose: () => void; team: Team; candidates: Member[] }) {
+function AddMemberDialog({ open, onClose, ...rest }: { open: boolean; onClose: () => void; team: Team; candidates: PersonOption[]; anyUser: boolean }) {
   if (!open) return null;
-  return <AddMemberBody onClose={onClose} team={team} candidates={candidates} />;
+  return <AddMemberBody onClose={onClose} {...rest} />;
 }
 
-function AddMemberBody({ onClose, team, candidates }: { onClose: () => void; team: Team; candidates: Member[] }) {
+/** `anyUser`: an Admin/PM picking from every active non-Admin user — someone outside the project joins it. */
+function AddMemberBody({ onClose, team, candidates, anyUser }: { onClose: () => void; team: Team; candidates: PersonOption[]; anyUser: boolean }) {
   const t = useTranslations('teams');
   const tc = useTranslations('common');
   const tEnums = useTranslations('enums.role');
@@ -231,7 +237,7 @@ function AddMemberBody({ onClose, team, candidates }: { onClose: () => void; tea
         {candidates.length === 0 ? (
           <p className="text-sm text-gray-600 dark:text-gray-400">{t('members.noCandidates')}</p>
         ) : (
-          <Field label={t('members.person')} error={missing ? 'validation.required' : undefined} hint={t('members.addHint')}>
+          <Field label={t('members.person')} error={missing ? 'validation.required' : undefined} hint={anyUser ? t('members.addHintAnyUser') : t('members.addHint')}>
             {({ id, describedBy, invalid }) => (
               <Select
                 id={id}

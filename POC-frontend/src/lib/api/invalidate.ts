@@ -11,11 +11,13 @@ export const invalidate = {
   /** Team edits change the team list, each member's `teams`, the project's teamCount and the team itself. */
   teamChanged: (qc: QueryClient, projectId: number, teamId?: number) =>
     all(qc, [qk.projectTeams(projectId), qk.projectMembers(projectId), qk.project(projectId), ...(teamId ? [qk.team(teamId)] : []), qk.dashboardAll()]),
+  // Assigning someone outside the project makes them a member, so the member list is refreshed too.
   taskChanged: (qc: QueryClient, projectId: number, taskId?: number) =>
     all(qc, [
       qk.tasksOfProject(projectId),
       ...(taskId ? [qk.task(taskId)] : []),
       qk.project(projectId),
+      qk.projectMembers(projectId),
       qk.dashboardAll(),
     ]),
   taskWorkflow: (qc: QueryClient, taskId: number) => all(qc, [qk.task(taskId), qk.tasksAll(), qk.dashboardAll()]),

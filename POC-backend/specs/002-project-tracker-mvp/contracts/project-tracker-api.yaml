@@ -153,6 +153,13 @@ paths:
         "201": { description: Created, headers: { Location: { schema: { type: string } } }, content: { application/json: { schema: { $ref: "#/components/schemas/User" } } } }
         "400": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
+  /api/users/assignable:
+    get:
+      tags: [Users]
+      summary: Admin or Project Manager. Active non-Admin users to pick when assigning a task or adding a team member.
+      responses:
+        "200": { description: Users, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/AssignableUser" } } } } }
+        "403": { $ref: "#/components/responses/Problem" }
   /api/users/{id}:
     parameters: [ { $ref: "#/components/parameters/userId" } ]
     get:
@@ -384,7 +391,7 @@ paths:
     parameters: [ { $ref: "#/components/parameters/teamId" } ]
     post:
       tags: [Teams]
-      summary: Admin, PM, or this team's leader. User must be an active project member.
+      summary: Admin, PM, or this team's leader. A Team Leader may add active project members only; for an Admin/PM, an active user outside the project joins it in the same request.
       requestBody: { $ref: "#/components/requestBodies/UserRef" }
       responses:
         "201": { description: Added, content: { application/json: { schema: { $ref: "#/components/schemas/Member" } } } }
@@ -476,7 +483,7 @@ paths:
     parameters: [ { $ref: "#/components/parameters/taskId" } ]
     patch:
       tags: [Tasks]
-      summary: Admin/PM (any active project member) or Team Leader (own team members). null unassigns.
+      summary: Admin/PM (any active user; one outside the project joins it in the same request) or Team Leader (own team members). null unassigns.
       requestBody:
         required: true
         content: { application/json: { schema: { type: object, required: [version], properties: { assigneeId: { type: [string, "null"] }, version: { type: integer } } } } }
@@ -730,6 +737,11 @@ components:
     UserSummary:
       type: object
       properties: { id: { type: string }, displayName: { type: string }, email: { type: string } }
+    AssignableUser:
+      type: object
+      properties:
+        user: { $ref: "#/components/schemas/UserSummary" }
+        role: { $ref: "#/components/schemas/SystemRole" }
     User:
       type: object
       properties:

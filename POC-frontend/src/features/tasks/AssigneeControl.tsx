@@ -3,13 +3,14 @@
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { ApiError } from 'lib/api/client';
-import type { Member, Task } from 'lib/api/types';
+import type { Task } from 'lib/api/types';
 import { errorMessageKey } from 'lib/forms';
+import type { PersonOption } from 'lib/permissions';
 import { Button, ConflictBanner, Dialog, FormError, Select, useToast } from 'components/ui';
 import { useChangeAssignee, useTask } from './hooks';
 
-/** FR-015: eligible people only (a TL sees their team); "Unassigned" removes the assignee. */
-export function AssigneeControl({ task, options }: { task: Task; options: Member[] }) {
+/** FR-015: eligible people only (Admin/PM: any active non-Admin user; a TL: their team); "Unassigned" removes the assignee. */
+export function AssigneeControl({ task, options }: { task: Task; options: PersonOption[] }) {
   const t = useTranslations('tasks.assignee');
   const tc = useTranslations('common');
   const toast = useToast();

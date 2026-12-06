@@ -33,8 +33,36 @@ public sealed partial class MembershipService(
 
         var existing = await db.ProjectMembers.FirstOrDefaultAsync(m => m.ProjectId == projectId && m.UserId == user.Id, ct);
         if (existing is { IsActive: true }) return Errors.Conflict("The user is already a member of this project.");
+        await JoinAsync(project, user, existing, ct);
+
+        if (await db.TrySaveAsync(ct, "The user is already a member of this project.") is { } saveError) return saveError;
+        logger.LogInformation("User {UserId} added to project {ProjectId} by {ActorId}", user.Id, projectId, access.CallerId);
+        return (await LoadMembersAsync(projectId, user.Id, ct)).Single();
+    }
+
+    /// <summary>
+    /// Makes an active user an active member of the project if they aren't one yet, without saving — the caller's
+    /// save commits it together with its own change (assigning a task, joining a team). The caller must have
+    /// checked <see cref="ProjectContext.CanManage"/>. Returns <c>true</c> when the user was added.
+    /// </summary>
+    public async Task<Result<bool>> EnsureMemberAsync(Project project, string userId, CancellationToken ct)
+    {
+        var existing = await db.ProjectMembers.FirstOrDefaultAsync(m => m.ProjectId == project.Id && m.UserId == userId, ct);
+        if (existing is { IsActive: true }) return false;
+
+        var user = await db.Users.FirstOrDefaultAsync(u => u.Id == userId, ct);
+        if (user is not { IsActive: true }) return Errors.Validation("userId", "The user must be an existing, active user.");
+
+        await JoinAsync(project, user, existing, ct);
+        logger.LogInformation("User {UserId} joined project {ProjectId} through an assignment by {ActorId}", user.Id, project.Id, access.CallerId);
+        return true;
+    }
+
+    /// <summary>Adds or reactivates the membership, notifies the user, queues the membership email and audits it.</summary>
+    private async Task JoinAsync(Project project, AppUser user, ProjectMember? existing, CancellationToken ct)
+    {
         if (existing is null)
-            db.ProjectMembers.Add(new ProjectMember { ProjectId = projectId, UserId = user.Id, AddedById = access.CallerId, JoinedAt = db.UtcNow });
+            db.ProjectMembers.Add(new ProjectMember { ProjectId = project.Id, UserId = user.Id, AddedById = access.CallerId, JoinedAt = db.UtcNow });
         else
         {
             existing.IsActive = true;
@@ -43,20 +71,16 @@ public sealed partial class MembershipService(
         }
 
         notifications.Notify(user.Id, access.CallerId, NotificationType.ProjectMemberAdded,
-            $"Added to {project.Key}", $"You were added to project {project.Name}.", NotificationEntities.Project, projectId);
+            $"Added to {project.Key}", $"You were added to project {project.Name}.", NotificationEntities.Project, project.Id);
         var actor = await db.Users.Where(u => u.Id == access.CallerId).Select(u => u.DisplayName).FirstOrDefaultAsync(ct) ?? "An administrator";
         await outbox.EnqueueAsync(EmailCategory.ProjectMembership, user, EmailTemplateKeys.ProjectMembership, new()
         {
             ["actor"] = actor,
             ["projectName"] = project.Name,
             ["projectKey"] = project.Key,
-            ["link"] = outbox.AppLink($"projects/{projectId}"),
+            ["link"] = outbox.AppLink($"projects/{project.Id}"),
         }, ct);
-        audit.Record(access.CallerId, "project.member_added", Entity, projectId, newValues: new { UserId = user.Id });
-
-        if (await db.TrySaveAsync(ct, "The user is already a member of this project.") is { } saveError) return saveError;
-        logger.LogInformation("User {UserId} added to project {ProjectId} by {ActorId}", user.Id, projectId, access.CallerId);
-        return (await LoadMembersAsync(projectId, user.Id, ct)).Single();
+        audit.Record(access.CallerId, "project.member_added", Entity, project.Id, newValues: new { UserId = user.Id });
     }
 
     public async Task<Result> RemoveAsync(int projectId, string userId, RemoveMemberQuery query, CancellationToken ct)

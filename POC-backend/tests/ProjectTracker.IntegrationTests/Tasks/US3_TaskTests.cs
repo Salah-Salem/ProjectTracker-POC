@@ -127,6 +127,32 @@ public class US3_TaskTests(TrackerFactory factory) : IClassFixture<TrackerFactor
 
     // Scenario 3 and 4
     [Fact]
+    public async Task Manager_AssignsUserOutsideProject_WhoJoinsTheProject()
+    {
+        var s = await SetupAsync();
+        var outsider = await factory.CreateUserAsync(SystemRole.Member);
+        var inactive = await factory.CreateUserAsync(SystemRole.Member);
+        await s.Admin.PatchAsJsonAsync($"/api/users/{inactive.Id}/status", new { isActive = false }).ShouldBe(HttpStatusCode.NoContent);
+        var task = await CreateTaskAsync(s.PmClient, s.Project.Id, new { title = "Spec" });
+
+        await s.PmClient.PatchAsJsonAsync($"/api/tasks/{task.Id}/assignee", new { assigneeId = inactive.Id, version = task.Version })
+            .ShouldBe(HttpStatusCode.BadRequest);
+        task = await AssignAsync(s.PmClient, task, outsider.Id);
+        Assert.Equal(outsider.Id, task.Assignee?.Id);
+
+        var members = await (await s.PmClient.GetAsync($"/api/projects/{s.Project.Id}/members")).ReadAsync<List<MemberResponse>>();
+        Assert.Contains(members, m => m.User.Id == outsider.Id);
+        Assert.True(await factory.WithDbAsync(db => db.Notifications.AnyAsync(n =>
+            n.RecipientId == outsider.Id && n.Type == NotificationType.ProjectMemberAdded && n.RelatedEntityId == s.Project.Id)));
+
+        // Creating a task with an outside assignee works the same way.
+        var other = await factory.CreateUserAsync(SystemRole.Member);
+        var created = await CreateTaskAsync(s.PmClient, s.Project.Id, new { title = "Docs", assigneeId = other.Id });
+        Assert.Equal(other.Id, created.Assignee?.Id);
+        Assert.True(await factory.WithDbAsync(db => db.ProjectMembers.AnyAsync(m => m.ProjectId == s.Project.Id && m.UserId == other.Id && m.IsActive)));
+    }
+
+    [Fact]
     public async Task TeamLeader_AssignsOnlyWithinOwnTeam_AndAssigneeMustBeProjectMember()
     {
         var s = await SetupAsync();
@@ -147,7 +173,8 @@ public class US3_TaskTests(TrackerFactory factory) : IClassFixture<TrackerFactor
 
         await leaderClient.PatchAsJsonAsync($"/api/tasks/{task.Id}/assignee", new { assigneeId = outOfTeam.Id, version = task.Version })
             .ShouldBe(HttpStatusCode.Forbidden);
-        await s.PmClient.PatchAsJsonAsync($"/api/tasks/{task.Id}/assignee", new { assigneeId = outsider.Id, version = task.Version })
+        // A Team Leader can't pull in someone outside the project (only Admins/PMs add project members).
+        await leaderClient.PatchAsJsonAsync($"/api/tasks/{task.Id}/assignee", new { assigneeId = outsider.Id, version = task.Version })
             .ShouldBe(HttpStatusCode.BadRequest);
         task = await AssignAsync(leaderClient, task, inTeam.Id);
         Assert.Equal(inTeam.Id, task.Assignee?.Id);

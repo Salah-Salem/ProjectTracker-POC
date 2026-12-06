@@ -13,6 +13,11 @@ public static partial class UserEndpoints
             .RequireAuthorization(Policies.AdminOnly)
             .WithName("ListUsers").WithSummary("List users (Admin)");
 
+        group.MapGet("/assignable", async (UserService users, CancellationToken ct) =>
+                (await users.ListAssignableAsync(ct)).ToHttp())
+            .WithName("ListAssignableUsers").WithSummary("Active non-Admin users to assign work to (Admin or Project Manager)")
+            .Produces<IReadOnlyList<AssignableUserResponse>>();
+
         group.MapPost("/", async (CreateUserRequest request, UserService users, CancellationToken ct) =>
                 (await users.CreateAsync(request, ct)).ToHttp(u => TypedResults.Created($"/api/users/{u.Id}", u)))
             .RequireAuthorization(Policies.AdminOnly)

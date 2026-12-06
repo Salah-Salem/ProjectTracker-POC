@@ -7,7 +7,8 @@ import { useTranslations } from 'next-intl';
 import { MdChevronLeft } from 'react-icons/md';
 import type { ProjectDetail, Task } from 'lib/api/types';
 import { errorMessageKey } from 'lib/forms';
-import { allowedTaskTargets, assigneeOptions, canArchiveTask, canAssign, canChangeStatus, canEditTask, canSelfAssign, type Me } from 'lib/permissions';
+import { allowedTaskTargets, assigneeOptions, canArchiveTask, canAssign, canChangeStatus, canEditTask, canSelfAssign, managesProject, type Me } from 'lib/permissions';
+import { useAssignableUsers } from 'features/users/hooks';
 import { useFormat } from 'lib/use-format';
 import { useCurrentUser } from 'features/auth/me';
 import { useProject, useProjectMembers, useProjectTeams } from 'features/projects/hooks';
@@ -39,6 +40,7 @@ function Loaded({ task, timeSection }: { task: Task; timeSection?: Parameters<ty
   const teams = useProjectTeams(task.projectId);
   const members = useProjectMembers(task.projectId);
   const p = project.data;
+  const everyone = useAssignableUsers(!!me && !!p && managesProject(me, p) && !p.isArchived);
   const ready = !!me && !!p && !!teams.data;
   const team = teams.data?.find((x) => x.id === task.teamId);
 
@@ -68,7 +70,7 @@ function Loaded({ task, timeSection }: { task: Task; timeSection?: Parameters<ty
             {canSelfAssign(task) && <TakeTaskButton task={task} size="md" />}
             {canChangeStatus(me, p, teams.data, task) && <TaskStatusControl task={task} targets={allowedTaskTargets(me, p, teams.data, task)} />}
             {canAssign(me, p, teams.data, task) && members.data && (
-              <AssigneeControl task={task} options={assigneeOptions(me, p, teams.data, members.data, task)} />
+              <AssigneeControl task={task} options={assigneeOptions(me, p, teams.data, members.data, task, everyone.data)} />
             )}
             {canEditTask(me, p, teams.data, task) && (
               <Link href={`/tasks/${task.id}/edit`} className="inline-flex items-center rounded-xl border border-gray-200 bg-lightPrimary px-4 py-2.5 text-sm font-medium text-navy-700 hover:bg-gray-100 dark:border-navy-600 dark:bg-navy-700 dark:text-white">

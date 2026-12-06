@@ -9,6 +9,7 @@ export type TaskStatus = S['TaskStatus'];
 export type Priority = S['Priority'];
 export type ProblemDetails = Partial<S['ProblemDetails']>;
 export type UserSummary = S['UserSummary'];
+export type AssignableUser = S['AssignableUser'];
 export type User = S['User'];
 export type Project = S['Project'];
 export type ProjectDetail = S['ProjectDetail'];

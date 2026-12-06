@@ -30,6 +30,9 @@ public record UserResponse(
             c => !u.NotificationPreferences.TryGetValue(c.ToString(), out var on) || on);
 }
 
+/// <summary>A user an Admin or PM can assign work to (contract AssignableUser).</summary>
+public record AssignableUserResponse(UserSummary User, SystemRole Role);
+
 /// <summary>Compact user reference used inside other resources (contract UserSummary).</summary>
 public record UserSummary(string Id, string DisplayName, string Email)
 {

@@ -6,6 +6,7 @@ namespace ProjectTracker.Application.Features.Tasks;
 public sealed partial class TaskService(
     IAppDbContext db,
     AccessService access,
+    MembershipService membership,
     INotificationPublisher notifications,
     IEmailOutbox outbox,
     AuditService audit,

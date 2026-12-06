@@ -14,6 +14,8 @@ export type TaskLike = {
   isArchived?: boolean;
 };
 export type MemberLike = { user: { id: string }; teams: { id: number }[] };
+/** Someone who can be picked in an assignee / team-member select (a project Member or an AssignableUser). */
+export type PersonOption = { user: { id: string; displayName: string }; role: Role };
 export type Target<S> = { status: S; override: boolean };
 
 const CORRECTION_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
@@ -25,7 +27,8 @@ export const leadsTeam = (me: Me, teams: readonly TeamLike[], teamId: number | n
   teamId != null && teams.some((t) => t.id === teamId && t.teamLeader?.id === me.id);
 
 const leadsAnyTeam = (me: Me, teams: readonly TeamLike[]) => teams.some((t) => t.teamLeader?.id === me.id);
-const managesProject = (me: Me, project: ProjectLike) => isAdmin(me) || isProjectPm(me, project);
+/** Admin or the project's PM — they may pick any active non-Admin user. */
+export const managesProject = (me: Me, project: ProjectLike) => isAdmin(me) || isProjectPm(me, project);
 
 export const canCreateProject = (me: Me) => isAdmin(me);
 export const canManageUsers = (me: Me) => isAdmin(me);
@@ -76,16 +79,43 @@ export function allowedTaskTargets(me: Me, project: ProjectLike, teams: readonly
 export const canAssign = (me: Me, project: ProjectLike, teams: readonly TeamLike[], task: TaskLike) =>
   !project.isArchived && !task.isArchived && (managesProject(me, project) || leadsTeam(me, teams, task.teamId));
 
-export function assigneeOptions<M extends MemberLike>(
+const notAdmin = (p: PersonOption) => p.role !== 'Admin';
+
+/**
+ * Who an assignee select offers; Admins are never offered.
+ * Admin/PM: every active non-Admin user (`everyone`, from /api/users/assignable) — the service adds someone
+ * outside the project to it. Until `everyone` loads they get the project members.
+ * Team Leader: members of the task's team only (they can't add project members).
+ */
+export function assigneeOptions(
   me: Me,
   project: ProjectLike,
   teams: readonly TeamLike[],
-  members: readonly M[],
+  members: readonly (PersonOption & MemberLike)[],
   task: TaskLike,
-): M[] {
+  everyone?: readonly PersonOption[],
+): PersonOption[] {
   if (!canAssign(me, project, teams, task)) return [];
-  if (managesProject(me, project)) return [...members];
-  return members.filter((m) => m.teams.some((t) => t.id === task.teamId));
+  if (managesProject(me, project)) return (everyone ?? members).filter(notAdmin);
+  return members.filter((m) => notAdmin(m) && m.teams.some((t) => t.id === task.teamId));
+}
+
+/**
+ * Who an "Add team member" select offers: same sources as {@link assigneeOptions}, minus the people already
+ * on the team. Admin/PM pick from everyone; a Team Leader from the project's members.
+ */
+export function teamMemberCandidates(
+  me: Me,
+  project: ProjectLike,
+  team: TeamLike & { isArchived: boolean },
+  onTeam: readonly { user: { id: string } }[],
+  members: readonly PersonOption[],
+  everyone?: readonly PersonOption[],
+): PersonOption[] {
+  if (!canManageTeamMembers(me, project, team)) return [];
+  const taken = new Set(onTeam.map((m) => m.user.id));
+  const source = managesProject(me, project) ? (everyone ?? members) : members;
+  return source.filter((p) => notAdmin(p) && !taken.has(p.user.id));
 }
 
 export const canSelfAssign = (task: TaskLike) =>

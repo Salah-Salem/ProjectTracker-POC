@@ -37,6 +37,23 @@ public sealed partial class UserService(
         return page.Map(UserResponse.From);
     }
 
+    /// <summary>
+    /// Active non-Admin users an Admin or Project Manager can pick when assigning a task or adding a team member;
+    /// picking someone outside the project adds them to it.
+    /// </summary>
+    public async Task<Result<IReadOnlyList<AssignableUserResponse>>> ListAssignableAsync(CancellationToken ct)
+    {
+        if (!access.IsAdmin && access.CallerRole != SystemRole.ProjectManager)
+            return Errors.Forbidden("Only Admins and Project Managers can list assignable users.");
+
+        var users = await db.Users.AsNoTracking()
+            .Where(u => u.IsActive && u.Role != SystemRole.Admin)
+            .OrderBy(u => u.DisplayName).ThenBy(u => u.Id)
+            .Select(u => new AssignableUserResponse(new UserSummary(u.Id, u.DisplayName, u.Email!), u.Role))
+            .ToListAsync(ct);
+        return users;
+    }
+
     /// <summary>Admin, the user themself, or someone sharing an active project; otherwise 404.</summary>
     public async Task<Result<UserResponse>> GetAsync(string id, CancellationToken ct)
     {

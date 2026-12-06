@@ -9,8 +9,9 @@ import { ApiError } from 'lib/api/client';
 import { PRIORITIES, type ProjectDetail, type Task } from 'lib/api/types';
 import { applyApiError, type FormMessage } from 'lib/forms';
 import { splitMinutes } from 'lib/duration';
-import { assigneeOptions, canCreateTask, canEditTask } from 'lib/permissions';
+import { assigneeOptions, canCreateTask, canEditTask, managesProject } from 'lib/permissions';
 import { useCurrentUser } from 'features/auth/me';
+import { useAssignableUsers } from 'features/users/hooks';
 import { useProject, useProjectMembers, useProjectTeams } from 'features/projects/hooks';
 import { Button, Card, ConflictBanner, Field, FormError, Input, PermissionMessage, QueryState, Select, SkeletonBlock, Textarea, useToast } from 'components/ui';
 import { useCreateTask, useTask, useUpdateTask } from './hooks';
@@ -102,6 +103,7 @@ function TaskFormBody({
   const toast = useToast();
   const create = useCreateTask(project.id);
   const update = useUpdateTask(task?.id ?? 0);
+  const everyone = useAssignableUsers(!task && managesProject(me, project));
   const latest = useTask(task?.id ?? 0);
   const [version, setVersion] = useState(task?.version ?? 0);
   const [formError, setFormError] = useState<FormMessage | null>(null);
@@ -117,7 +119,7 @@ function TaskFormBody({
   const teamId = useWatch({ control, name: 'teamId' });
   const options = task
     ? []
-    : assigneeOptions(me, project, teams, members, { teamId: teamId ? Number(teamId) : null, status: 'New', allowSelfAssignment: false, assignee: null });
+    : assigneeOptions(me, project, teams, members, { teamId: teamId ? Number(teamId) : null, status: 'New', allowSelfAssignment: false, assignee: null }, everyone.data);
   const pending = create.isPending || update.isPending;
 
   const onError = (err: unknown) => {

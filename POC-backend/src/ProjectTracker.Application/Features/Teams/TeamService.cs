@@ -6,6 +6,7 @@ namespace ProjectTracker.Application.Features.Teams;
 public sealed partial class TeamService(
     IAppDbContext db,
     AccessService access,
+    MembershipService membership,
     INotificationPublisher notifications,
     AuditService audit,
     ILogger<TeamService> logger)
@@ -123,12 +124,20 @@ public sealed partial class TeamService(
         if (team.IsArchived || ctx.Project.IsArchived) return Errors.Conflict("Archived teams are read-only.");
 
         var userId = request.UserId!;
-        var projectMember = await db.ProjectMembers.AsNoTracking().Include(m => m.User)
-            .FirstOrDefaultAsync(m => m.ProjectId == team.ProjectId && m.UserId == userId && m.IsActive, ct);
-        if (projectMember is null) return Errors.Conflict("Team members must be active members of the project.");
-
         var existing = await db.TeamMembers.FirstOrDefaultAsync(m => m.TeamId == teamId && m.UserId == userId, ct);
         if (existing is { IsActive: true }) return Errors.Conflict("The user is already a member of this team.");
+
+        var projectMember = await db.ProjectMembers.AsNoTracking()
+            .FirstOrDefaultAsync(m => m.ProjectId == team.ProjectId && m.UserId == userId && m.IsActive, ct);
+        var joinedAt = projectMember?.JoinedAt ?? db.UtcNow;
+        if (projectMember is null)
+        {
+            // Admins and the PM may add any active user: a non-member joins the project in the same save.
+            // Team Leaders can't add project members (FR-014), so they keep the project-member rule.
+            if (!ctx.CanManage) return Errors.Conflict("Team members must be active members of the project.");
+            var joined = await membership.EnsureMemberAsync(ctx.Project, userId, ct);
+            if (joined.Error is { } joinError) return joinError;
+        }
         await JoinTeamAsync(team, userId, ct);
 
         notifications.Notify(userId, access.CallerId, NotificationType.TeamMemberAdded,
@@ -136,8 +145,8 @@ public sealed partial class TeamService(
         audit.Record(access.CallerId, "team.member_added", Entity, team.Id, newValues: new { UserId = userId });
         if (await db.TrySaveAsync(ct, "The user is already a member of this team.") is { } saveError) return saveError;
 
-        var user = projectMember.User!;
-        return new MemberResponse(UserSummary.From(user)!, user.Role, projectMember.JoinedAt, [new TeamRef(team.Id, team.Name)]);
+        var user = await db.Users.AsNoTracking().FirstAsync(u => u.Id == userId, ct);
+        return new MemberResponse(UserSummary.From(user)!, user.Role, joinedAt, [new TeamRef(team.Id, team.Name)]);
     }
 
     public async Task<Result> RemoveMemberAsync(int teamId, string userId, CancellationToken ct)
