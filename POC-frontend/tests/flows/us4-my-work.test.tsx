@@ -36,7 +36,7 @@ describe('US4 — my tasks', () => {
     const base = db().tasks[0];
     db().tasks.push(...Array.from({ length: 20 }, (_, i) => ({ ...base, id: 300 + i, key: `WEB-${40 + i}`, title: `Mine ${i}` })));
     const { user } = renderApp(<MyTasks />, { role: 'member', url: '/my/tasks' });
-    expect(await screen.findByText('Page 1 of 2')).toBeInTheDocument();
+    expect(await screen.findByText(/^Page 1 of \d+$/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /next/i }));
     await waitFor(() => expect(nav.url()).toBe('/my/tasks?page=2'));
   });

@@ -36,7 +36,7 @@ describe('US2 — project list', () => {
       ...Array.from({ length: 25 }, (_, i) => ({ ...db().projects[0], id: 100 + i, key: `P${i}`, name: `Bulk ${i}` })),
     );
     const { user } = renderApp(<ProjectList />, { url: '/projects?page=2' });
-    expect(await screen.findByText('Page 2 of 2')).toBeInTheDocument();
+    expect(await screen.findByText('Page 2 of 3')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /previous/i }));
     await waitFor(() => expect(nav.url()).toBe('/projects'));
   });

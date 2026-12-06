@@ -13,7 +13,7 @@ import { useAssignableUsers } from 'features/users/hooks';
 import { useFormat } from 'lib/use-format';
 import { useCurrentUser } from 'features/auth/me';
 import { useProject, useProjectMembers } from 'features/projects/hooks';
-import { Badge, Button, Card, ConfirmDialog, Dialog, EmptyState, Field, FormError, QueryState, Select, SkeletonBlock, useToast } from 'components/ui';
+import { Badge, Button, Card, ConfirmDialog, DataTable, Dialog, EmptyState, Field, FormError, QueryState, Select, SkeletonBlock, useToast } from 'components/ui';
 import { useAddTeamMember, useArchiveTeam, useRemoveTeamMember, useTeam } from './hooks';
 import { TeamFormDialog } from './TeamFormDialog';
 
@@ -133,51 +133,47 @@ function MembersCard({ team, canEditMembers, candidates, anyUser }: { team: Team
       {rows.length === 0 ? (
         <EmptyState title={t('members.empty')} />
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <caption className="sr-only">{t('members.caption')}</caption>
-            <thead>
-              <tr className="text-xs text-gray-600 dark:text-gray-400">
-                <th scope="col" className="py-2 text-start font-medium">{t('members.person')}</th>
-                <th scope="col" className="py-2 text-end font-medium">{t('members.openTasks')}</th>
-                <th scope="col" className="py-2 text-end font-medium">{t('members.estimated')}</th>
-                <th scope="col" className="py-2 text-end font-medium">{t('members.logged')}</th>
-                {canEditMembers && (
-                  <th scope="col" className="py-2">
-                    <span className="sr-only">{t('members.actions')}</span>
-                  </th>
-                )}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r) => (
-                <tr key={r.user.id} className="border-t border-gray-100 dark:border-navy-700">
-                  <td className="py-2">
-                    <div className="flex flex-col">
-                      <span className="flex flex-wrap items-center gap-2">
-                        <bdi className="font-medium text-navy-700 dark:text-white">{r.user.displayName}</bdi>
-                        {team.teamLeader?.id === r.user.id && <Badge tone="blue">{t('members.leader')}</Badge>}
-                      </span>
-                      <span className="text-xs text-gray-600 dark:text-gray-400" dir="ltr">
-                        {r.user.email}
-                      </span>
-                    </div>
-                  </td>
-                  <td className="py-2 text-end">{fmt.number(r.openTasks)}</td>
-                  <td className="py-2 text-end">{fmt.minutes(r.estimatedMinutes)}</td>
-                  <td className="py-2 text-end">{fmt.minutes(r.loggedMinutes)}</td>
-                  {canEditMembers && (
-                    <td className="py-2 text-end">
+        <DataTable
+          dense
+          rows={rows}
+          dataKey="user.id"
+          label={t('members.caption')}
+          columns={[
+            {
+              id: 'person',
+              header: t('members.person'),
+              cell: (r) => (
+                <div className="flex flex-col">
+                  <span className="flex flex-wrap items-center gap-2">
+                    <bdi className="font-medium text-navy-700 dark:text-white">{r.user.displayName}</bdi>
+                    {team.teamLeader?.id === r.user.id && <Badge tone="blue">{t('members.leader')}</Badge>}
+                  </span>
+                  <span className="text-xs text-gray-600 dark:text-gray-400" dir="ltr">
+                    {r.user.email}
+                  </span>
+                </div>
+              ),
+            },
+            { id: 'openTasks', header: t('members.openTasks'), align: 'end', cell: (r) => fmt.number(r.openTasks) },
+            { id: 'estimated', header: t('members.estimated'), align: 'end', cell: (r) => fmt.minutes(r.estimatedMinutes) },
+            { id: 'logged', header: t('members.logged'), align: 'end', cell: (r) => fmt.minutes(r.loggedMinutes) },
+            ...(canEditMembers
+              ? [
+                  {
+                    id: 'actions',
+                    header: t('members.actions'),
+                    srOnlyHeader: true,
+                    align: 'end' as const,
+                    cell: (r: TeamMemberRow) => (
                       <Button size="sm" variant="ghost" onClick={() => setRemoving(r)} aria-label={t('members.removeLabel', { name: r.user.displayName })}>
                         {t('members.remove')}
                       </Button>
-                    </td>
-                  )}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                    ),
+                  },
+                ]
+              : []),
+          ]}
+        />
       )}
       {canEditMembers && candidates && <AddMemberDialog open={adding} onClose={() => setAdding(false)} team={team} candidates={candidates} anyUser={anyUser} />}
       {canEditMembers && <RemoveMemberDialog member={removing} onClose={() => setRemoving(null)} team={team} />}

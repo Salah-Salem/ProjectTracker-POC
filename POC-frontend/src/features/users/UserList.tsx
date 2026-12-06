@@ -7,7 +7,7 @@ import { ROLES, type Role, type User } from 'lib/api/types';
 import { canManageUsers } from 'lib/permissions';
 import { useUrlState } from 'lib/url-state';
 import { useFormat } from 'lib/use-format';
-import { Badge, Button, Card, EmptyState, Input, Pagination, PermissionMessage, QueryState, Select, SkeletonBlock } from 'components/ui';
+import { Badge, Button, Card, DataTable, EmptyState, Input, PermissionMessage, QueryState, Select, SkeletonBlock } from 'components/ui';
 import { useCurrentUser } from 'features/auth/me';
 import { USER_PAGE_SIZE, useUsers } from './hooks';
 import { UserFormDialog } from './UserFormDialog';
@@ -52,7 +52,6 @@ function UserListBody({ meId, title }: { meId: string; title: string }) {
   }, [term, search, url]);
 
   const filtered = !!(search || role || status);
-  const cols = 'md:grid-cols-[minmax(0,1.4fr)_minmax(0,1.6fr)_9rem_9rem_7rem_minmax(14rem,auto)]';
 
   return (
     <div className="flex flex-col gap-5">
@@ -100,55 +99,41 @@ function UserListBody({ meId, title }: { meId: string; title: string }) {
           empty={<EmptyState title={t('list.emptyTitle')} body={filtered ? t('list.emptyFiltered') : t('list.emptyBody')} />}
         >
           {(data) => (
-            <>
-              <div role="table" aria-label={title} className="w-full">
-                <div role="rowgroup" className={`hidden border-b border-gray-100 px-5 py-3 text-xs font-semibold uppercase tracking-wide text-gray-600 md:grid md:gap-4 dark:border-navy-700 dark:text-gray-400 ${cols}`}>
-                  <div role="row" className="contents">
-                    <span role="columnheader">{t('fields.name')}</span>
-                    <span role="columnheader">{t('fields.email')}</span>
-                    <span role="columnheader">{t('fields.role')}</span>
-                    <span role="columnheader">{t('fields.status')}</span>
-                    <span role="columnheader">{t('fields.created')}</span>
-                    <span role="columnheader" className="text-end">
-                      {t('fields.actions')}
-                    </span>
-                  </div>
-                </div>
-                <div role="rowgroup">
-                  {(data.items ?? []).map((u) => (
-                    <div
-                      key={u.id}
-                      role="row"
-                      className={`grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-2 border-b border-gray-100 px-5 py-4 last:border-b-0 md:gap-4 dark:border-navy-700 ${cols}`}
-                    >
-                      <span role="cell" className="min-w-0">
-                        <bdi className="block truncate font-medium text-navy-700 dark:text-white">{u.displayName}</bdi>
-                        {u.jobTitle && <bdi className="block truncate text-xs text-gray-600 dark:text-gray-400">{u.jobTitle}</bdi>}
-                        {u.id === meId && <span className="text-xs text-gray-600 dark:text-gray-400">{t('list.you')}</span>}
-                      </span>
-                      <span role="cell" className="col-span-2 min-w-0 truncate text-sm text-gray-600 md:col-span-1 dark:text-gray-300" dir="ltr">
-                        {u.email}
-                      </span>
-                      <span role="cell" className="text-sm text-navy-700 dark:text-white">
-                        {tEnums(u.role)}
-                      </span>
-                      <span role="cell">
-                        <StatusBadge user={u} />
-                      </span>
-                      <span role="cell" className="text-sm text-gray-600 dark:text-gray-300">
-                        {fmt.date(u.createdAt.slice(0, 10))}
-                      </span>
-                      <span role="cell" className="col-span-2 md:col-span-1">
-                        <UserRowActions user={u} isSelf={u.id === meId} />
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-              <div className="px-5 pb-4">
-                <Pagination page={url.page} pageSize={USER_PAGE_SIZE} total={data.totalCount} onChange={(page) => url.set({ page })} />
-              </div>
-            </>
+            <DataTable
+              rows={data.items ?? []}
+              dataKey="id"
+              label={title}
+              pagination={{ page: url.page, pageSize: USER_PAGE_SIZE, total: data.totalCount, onChange: (page) => url.set({ page }) }}
+              columns={[
+                {
+                  id: 'name',
+                  header: t('fields.name'),
+                  className: 'min-w-44',
+                  cell: (u) => (
+                    <>
+                      <bdi className="block font-medium text-navy-700 dark:text-white">{u.displayName}</bdi>
+                      {u.jobTitle && <bdi className="block text-xs text-gray-600 dark:text-gray-400">{u.jobTitle}</bdi>}
+                      {u.id === meId && <span className="text-xs text-gray-600 dark:text-gray-400">{t('list.you')}</span>}
+                    </>
+                  ),
+                },
+                {
+                  id: 'email',
+                  header: t('fields.email'),
+                  className: 'text-gray-600 dark:text-gray-300',
+                  cell: (u) => <span dir="ltr">{u.email}</span>,
+                },
+                { id: 'role', header: t('fields.role'), className: 'w-36 text-navy-700 dark:text-white', cell: (u) => tEnums(u.role) },
+                { id: 'status', header: t('fields.status'), className: 'w-36', cell: (u) => <StatusBadge user={u} /> },
+                {
+                  id: 'created',
+                  header: t('fields.created'),
+                  className: 'w-28 whitespace-nowrap text-gray-600 dark:text-gray-300',
+                  cell: (u) => fmt.date(u.createdAt.slice(0, 10)),
+                },
+                { id: 'actions', header: t('fields.actions'), align: 'end', cell: (u) => <UserRowActions user={u} isSelf={u.id === meId} /> },
+              ]}
+            />
           )}
         </QueryState>
       </Card>

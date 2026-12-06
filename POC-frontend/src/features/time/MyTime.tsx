@@ -7,7 +7,7 @@ import { canEditTimeLog } from 'lib/permissions';
 import { useUrlState } from 'lib/url-state';
 import { useFormat } from 'lib/use-format';
 import { useCurrentUser } from 'features/auth/me';
-import { Card, DateFilter, EmptyState, Pagination, QueryState } from 'components/ui';
+import { Card, DataTable, DateFilter, EmptyState, QueryState } from 'components/ui';
 import { TIME_PAGE_SIZE, useMyTimeLogs } from './hooks';
 import { TimeEntryActions } from './TimeEntryActions';
 
@@ -48,51 +48,44 @@ export function MyTime() {
       <Card className="p-0 sm:p-0">
         <QueryState query={query} isEmpty={(d) => (d.items ?? []).length === 0} empty={<EmptyState title={t('emptyTitle')} body={t('emptyBody')} />}>
           {(data) => (
-            <>
-              <div role="table" aria-label={t('title')}>
-                <div role="rowgroup" className="hidden border-b border-gray-100 px-5 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500 md:grid md:grid-cols-[9rem_8rem_7rem_1fr_9rem] md:gap-4 dark:border-navy-700">
-                  <div role="row" className="contents">
-                    <span role="columnheader">{t('date')}</span>
-                    <span role="columnheader">{t('task')}</span>
-                    <span role="columnheader">{t('duration')}</span>
-                    <span role="columnheader">{t('note')}</span>
-                    <span role="columnheader" className="sr-only">
-                      {t('actions')}
-                    </span>
-                  </div>
-                </div>
-                <div role="rowgroup">
-                  {(data.items ?? []).map((log) => (
-                    <div
-                      key={log.id}
-                      role="row"
-                      className="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-1 border-b border-gray-100 px-5 py-3 last:border-b-0 md:grid-cols-[9rem_8rem_7rem_1fr_9rem] md:gap-4 dark:border-navy-700"
-                    >
-                      <span role="cell" className="text-sm text-gray-700 dark:text-gray-300">
-                        {fmt.date(log.workDate)}
-                      </span>
-                      <span role="cell">
-                        <Link href={`/tasks/${log.taskId}`} className="font-mono text-sm font-semibold text-brand-500 hover:underline dark:text-brand-200">
-                          <bdi dir="ltr">{log.taskKey}</bdi>
-                        </Link>
-                      </span>
-                      <span role="cell" className="text-sm font-semibold text-navy-700 dark:text-white">
-                        {fmt.minutes(log.durationMinutes)}
-                      </span>
-                      <span role="cell" className="min-w-0 truncate text-sm text-gray-600 dark:text-gray-400">
-                        {log.description ? <bdi>{log.description}</bdi> : '—'}
-                      </span>
-                      <span role="cell" className="col-span-2 md:col-span-1 md:justify-self-end">
-                        {me && canEditTimeLog(me, log, now) && <TimeEntryActions entry={log} />}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-              <div className="px-5 pb-4">
-                <Pagination page={url.page} pageSize={TIME_PAGE_SIZE} total={data.totalCount} onChange={(page) => url.set({ page })} />
-              </div>
-            </>
+            <DataTable
+              rows={data.items ?? []}
+              dataKey="id"
+              label={t('title')}
+              pagination={{ page: url.page, pageSize: TIME_PAGE_SIZE, total: data.totalCount, onChange: (page) => url.set({ page }) }}
+              columns={[
+                { id: 'date', header: t('date'), className: 'w-36 whitespace-nowrap text-gray-700 dark:text-gray-300', cell: (log) => fmt.date(log.workDate) },
+                {
+                  id: 'task',
+                  header: t('task'),
+                  className: 'w-32',
+                  cell: (log) => (
+                    <Link href={`/tasks/${log.taskId}`} className="font-mono text-sm font-semibold text-brand-500 hover:underline dark:text-brand-200">
+                      <bdi dir="ltr">{log.taskKey}</bdi>
+                    </Link>
+                  ),
+                },
+                {
+                  id: 'duration',
+                  header: t('duration'),
+                  className: 'w-28 whitespace-nowrap font-semibold text-navy-700 dark:text-white',
+                  cell: (log) => fmt.minutes(log.durationMinutes),
+                },
+                {
+                  id: 'note',
+                  header: t('note'),
+                  className: 'min-w-48 text-gray-600 dark:text-gray-400',
+                  cell: (log) => (log.description ? <bdi>{log.description}</bdi> : '—'),
+                },
+                {
+                  id: 'actions',
+                  header: t('actions'),
+                  srOnlyHeader: true,
+                  align: 'end',
+                  cell: (log) => me && canEditTimeLog(me, log, now) && <TimeEntryActions entry={log} />,
+                },
+              ]}
+            />
           )}
         </QueryState>
       </Card>

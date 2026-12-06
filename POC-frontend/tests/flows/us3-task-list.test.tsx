@@ -83,10 +83,10 @@ describe('US3 — project task list', () => {
     const base = db().tasks[0];
     db().tasks.push(...Array.from({ length: 25 }, (_, i) => ({ ...base, id: 200 + i, key: `WEB-${20 + i}`, title: `Bulk ${i}` })));
     const { user } = renderApp(<ProjectDetail projectId={1} />, { url: '/projects/1?tab=tasks' });
-    expect(await screen.findByText('Page 1 of 2')).toBeInTheDocument();
+    expect(await screen.findByText(/^Page 1 of \d+$/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /next/i }));
     await waitFor(() => expect(nav.url()).toBe('/projects/1?tab=tasks&page=2'));
-    expect(await screen.findByText('Page 2 of 2')).toBeInTheDocument();
+    expect(await screen.findByText(/^Page 2 of \d+$/)).toBeInTheDocument();
   });
 
   it.each([

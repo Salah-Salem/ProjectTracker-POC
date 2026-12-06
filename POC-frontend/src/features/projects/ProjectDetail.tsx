@@ -11,7 +11,7 @@ import { useFormat } from 'lib/use-format';
 import { useCurrentUser } from 'features/auth/me';
 import { ProjectTasks } from 'features/tasks/ProjectTasks';
 import { ProjectTeams } from 'features/teams/ProjectTeams';
-import { Badge, Card, EmptyState, QueryState, StatusBadge, TabPanel, Tabs } from 'components/ui';
+import { Badge, Card, DataTable, EmptyState, QueryState, StatusBadge, TabPanel, Tabs } from 'components/ui';
 import { useProject, useProjectMembers, useProjectTeams, useTimeSummary } from './hooks';
 import { ProjectStatusControl } from './ProjectStatusControl';
 import { ArchiveProjectButton } from './ArchiveProjectButton';
@@ -198,49 +198,38 @@ function TimeTab({ projectId }: { projectId: number }) {
           </Card>
           <Card>
             <h2 className="mb-3 text-lg font-bold text-navy-700 dark:text-white">{t('byTask')}</h2>
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-start text-xs text-gray-600 dark:text-gray-400">
-                  <th className="py-2 text-start font-medium">{t('task')}</th>
-                  <th className="py-2 text-end font-medium">{t('estimated')}</th>
-                  <th className="py-2 text-end font-medium">{t('logged')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {s.byTask.map((r) => (
-                  <tr key={r.taskId} className="border-t border-gray-100 dark:border-navy-700">
-                    <td className="py-2">
-                      <Link href={`/tasks/${r.taskId}`} className="font-mono text-brand-500 hover:underline dark:text-brand-200" dir="ltr">
-                        {r.taskKey}
-                      </Link>
-                    </td>
-                    <td className="py-2 text-end">{r.estimatedMinutes == null ? '—' : fmt.minutes(r.estimatedMinutes)}</td>
-                    <td className="py-2 text-end">{fmt.minutes(r.loggedMinutes)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <DataTable
+              dense
+              rows={s.byTask}
+              dataKey="taskId"
+              label={t('byTask')}
+              columns={[
+                {
+                  id: 'task',
+                  header: t('task'),
+                  cell: (r) => (
+                    <Link href={`/tasks/${r.taskId}`} className="font-mono text-brand-500 hover:underline dark:text-brand-200" dir="ltr">
+                      {r.taskKey}
+                    </Link>
+                  ),
+                },
+                { id: 'estimated', header: t('estimated'), align: 'end', cell: (r) => (r.estimatedMinutes == null ? '—' : fmt.minutes(r.estimatedMinutes)) },
+                { id: 'logged', header: t('logged'), align: 'end', cell: (r) => fmt.minutes(r.loggedMinutes) },
+              ]}
+            />
           </Card>
           <Card>
             <h2 className="mb-3 text-lg font-bold text-navy-700 dark:text-white">{t('byUser')}</h2>
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-xs text-gray-600 dark:text-gray-400">
-                  <th className="py-2 text-start font-medium">{t('user')}</th>
-                  <th className="py-2 text-end font-medium">{t('logged')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {s.byUser.map((r) => (
-                  <tr key={r.user.id} className="border-t border-gray-100 dark:border-navy-700">
-                    <td className="py-2">
-                      <bdi>{r.user.displayName}</bdi>
-                    </td>
-                    <td className="py-2 text-end">{fmt.minutes(r.minutes)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <DataTable
+              dense
+              rows={s.byUser}
+              dataKey="user.id"
+              label={t('byUser')}
+              columns={[
+                { id: 'user', header: t('user'), cell: (r) => <bdi>{r.user.displayName}</bdi> },
+                { id: 'logged', header: t('logged'), align: 'end', cell: (r) => fmt.minutes(r.minutes) },
+              ]}
+            />
           </Card>
         </div>
       )}

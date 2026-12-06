@@ -2,7 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import { useUrlState } from 'lib/url-state';
-import { Card, EmptyState, Pagination, QueryState } from 'components/ui';
+import { Card, EmptyState, QueryState } from 'components/ui';
 import { TaskTable } from 'features/tasks/TaskTable';
 import { MY_PAGE_SIZE, useAvailableTasks } from './hooks';
 import { TakeTaskButton } from './TakeTaskButton';
@@ -21,12 +21,9 @@ export function AvailableTasks() {
       <Card className="p-0 sm:p-0">
         <QueryState query={query} isEmpty={(d) => (d.items ?? []).length === 0} empty={<EmptyState title={t('emptyTitle')} body={t('emptyBody')} />}>
           {(data) => (
-            <>
-              <TaskTable tasks={data.items ?? []} label={t('title')} showProject action={(task) => <TakeTaskButton task={task} />} />
-              <div className="px-5 pb-4">
-                <Pagination page={url.page} pageSize={MY_PAGE_SIZE} total={data.totalCount} onChange={(page) => url.set({ page })} />
-              </div>
-            </>
+            <TaskTable tasks={data.items ?? []} label={t('title')} showProject action={(task) => <TakeTaskButton task={task} />}
+              pagination={{ page: url.page, pageSize: MY_PAGE_SIZE, total: data.totalCount, onChange: (page) => url.set({ page }) }}
+            />
           )}
         </QueryState>
       </Card>

@@ -39,7 +39,10 @@
       "label": "Language",
       "switchTo": "Switch language"
     },
-    "loadLatest": "Load latest"
+    "loadLatest": "Load latest",
+    "goToPage": "Go to page {page}",
+    "actions": "Actions",
+    "sortBy": "Sort by {column}"
   },
   "nav": {
     "main": "Main navigation",
@@ -323,9 +326,6 @@
       "emptyTitle": "No tasks yet",
       "emptyBody": "Tasks created in this project will appear here.",
       "emptyFilteredTitle": "No tasks match these filters"
-    },
-    "table": {
-      "sortBy": "Sort by {column}"
     },
     "filters": {
       "search": "Search tasks",

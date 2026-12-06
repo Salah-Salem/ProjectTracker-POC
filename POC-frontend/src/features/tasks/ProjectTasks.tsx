@@ -8,7 +8,7 @@ import { canCreateTask } from 'lib/permissions';
 import { useUrlState } from 'lib/url-state';
 import { useCurrentUser } from 'features/auth/me';
 import { useProjectMembers, useProjectTeams } from 'features/projects/hooks';
-import { Button, Card, EmptyState, Pagination, QueryState } from 'components/ui';
+import { Button, Card, EmptyState, QueryState } from 'components/ui';
 import { TASK_PAGE_SIZE, useProjectTasks } from './hooks';
 import { TaskFilters } from './TaskFilters';
 import { TaskTable } from './TaskTable';
@@ -59,12 +59,9 @@ export function ProjectTasks({ project }: { project: ProjectDetail }) {
           }
         >
           {(data) => (
-            <>
-              <TaskTable tasks={data.items ?? []} label={t('list.title')} sort={filters.sort} onSort={(sort) => url.set({ sort })} />
-              <div className="px-5 pb-4">
-                <Pagination page={url.page} pageSize={TASK_PAGE_SIZE} total={data.totalCount} onChange={(page) => url.set({ page })} />
-              </div>
-            </>
+            <TaskTable tasks={data.items ?? []} label={t('list.title')} sort={filters.sort} onSort={(sort) => url.set({ sort })}
+              pagination={{ page: url.page, pageSize: TASK_PAGE_SIZE, total: data.totalCount, onChange: (page) => url.set({ page }) }}
+            />
           )}
         </QueryState>
       </Card>

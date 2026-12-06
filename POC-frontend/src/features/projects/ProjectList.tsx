@@ -8,7 +8,7 @@ import { PROJECT_STATUSES, type ProjectStatus } from 'lib/api/types';
 import { canCreateProject } from 'lib/permissions';
 import { useUrlState } from 'lib/url-state';
 import { useCurrentUser } from 'features/auth/me';
-import { Card, EmptyState, Input, Pagination, QueryState, Select, StatusBadge } from 'components/ui';
+import { Card, DataTable, EmptyState, Input, QueryState, Select, StatusBadge } from 'components/ui';
 import { PROJECT_PAGE_SIZE, useProjects } from './hooks';
 
 const SEARCH_DEBOUNCE_MS = 300;
@@ -69,46 +69,42 @@ export function ProjectList() {
           empty={<EmptyState title={t('list.emptyTitle')} body={search || status ? t('list.emptyFiltered') : t('list.emptyBody')} />}
         >
           {(data) => (
-            <>
-              <div role="table" aria-label={t('list.title')} className="w-full">
-                <div role="rowgroup" className="hidden border-b border-gray-100 px-5 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500 md:grid md:grid-cols-[6rem_1fr_8rem_12rem] md:gap-4 dark:border-navy-700">
-                  <div role="row" className="contents">
-                    <span role="columnheader">{t('fields.key')}</span>
-                    <span role="columnheader">{t('fields.name')}</span>
-                    <span role="columnheader">{t('fields.status')}</span>
-                    <span role="columnheader">{t('fields.manager')}</span>
-                  </div>
-                </div>
-                <div role="rowgroup">
-                  {(data.items ?? []).map((p) => (
-                    <div
-                      key={p.id}
-                      role="row"
-                      data-row
-                      className="relative grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-2 border-b border-gray-100 px-5 py-4 last:border-b-0 hover:bg-lightPrimary md:grid-cols-[6rem_1fr_8rem_12rem] md:gap-4 dark:border-navy-700 dark:hover:bg-navy-700/40"
-                    >
-                      <span role="cell" className="font-mono text-sm font-semibold text-gray-600 dark:text-gray-300" dir="ltr">
-                        {p.key}
-                      </span>
-                      <span role="cell" className="min-w-0">
-                        <Link href={`/projects/${p.id}`} className="font-medium text-navy-700 after:absolute after:inset-0 hover:text-brand-500 dark:text-white">
-                          <bdi>{p.name}</bdi>
-                        </Link>
-                      </span>
-                      <span role="cell" className="col-span-2 md:col-span-1">
-                        <StatusBadge kind="project" status={p.status} />
-                      </span>
-                      <span role="cell" className="truncate text-sm text-gray-600 dark:text-gray-300">
-                        {p.projectManager ? <bdi>{p.projectManager.displayName}</bdi> : t('detail.noManager')}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-              <div className="px-5 pb-4">
-                <Pagination page={url.page} pageSize={PROJECT_PAGE_SIZE} total={data.totalCount} onChange={(page) => url.set({ page })} />
-              </div>
-            </>
+            <DataTable
+              rows={data.items ?? []}
+              dataKey="id"
+              label={t('list.title')}
+              rowAttributes={() => ({ 'data-row': '' })}
+              pagination={{ page: url.page, pageSize: PROJECT_PAGE_SIZE, total: data.totalCount, onChange: (page) => url.set({ page }) }}
+              columns={[
+                {
+                  id: 'key',
+                  header: t('fields.key'),
+                  className: 'w-24',
+                  cell: (p) => (
+                    <span className="font-mono text-sm font-semibold text-gray-600 dark:text-gray-300" dir="ltr">
+                      {p.key}
+                    </span>
+                  ),
+                },
+                {
+                  id: 'name',
+                  header: t('fields.name'),
+                  className: 'min-w-48',
+                  cell: (p) => (
+                    <Link href={`/projects/${p.id}`} className="font-medium text-navy-700 after:absolute after:inset-0 hover:text-brand-500 dark:text-white">
+                      <bdi>{p.name}</bdi>
+                    </Link>
+                  ),
+                },
+                { id: 'status', header: t('fields.status'), className: 'w-32', cell: (p) => <StatusBadge kind="project" status={p.status} /> },
+                {
+                  id: 'manager',
+                  header: t('fields.manager'),
+                  className: 'w-48 text-gray-600 dark:text-gray-300',
+                  cell: (p) => (p.projectManager ? <bdi>{p.projectManager.displayName}</bdi> : t('detail.noManager')),
+                },
+              ]}
+            />
           )}
         </QueryState>
       </Card>
