@@ -173,7 +173,10 @@ describe('US2 — project detail', () => {
     await user.click(await screen.findByRole('button', { name: /change status/i }));
     const select = await screen.findByRole('combobox', { name: /new status/i });
     const options = within(select).getAllByRole('option').map((o) => o.getAttribute('value')).filter(Boolean);
-    expect(options).toEqual(['OnHold', 'Resolved', 'Closed']);
+    expect(options).toEqual(['Active', 'OnHold', 'Resolved', 'Closed']);
+    expect(select).toHaveValue('Active');
+    expect(screen.getByRole('option', { name: 'Active (current)' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^save$/i })).toBeDisabled();
     expect(screen.queryByLabelText(/admin override/i)).not.toBeInTheDocument();
     await user.selectOptions(select, 'OnHold');
     await user.click(screen.getByRole('button', { name: /^save$/i }));

@@ -211,10 +211,10 @@
       "title": "Change project status",
       "current": "Current status",
       "target": "New status",
-      "choose": "Choose a status",
       "override": "Admin override: close even if tasks are still open",
       "closeHint": "A project can be closed only when all its tasks are resolved or closed.",
-      "changed": "Status changed."
+      "changed": "Status changed.",
+      "currentOption": "{status} (current)"
     },
     "archive": {
       "button": "Archive",

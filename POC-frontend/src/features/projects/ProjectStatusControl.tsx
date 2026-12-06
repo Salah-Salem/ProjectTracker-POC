@@ -19,23 +19,25 @@ export function ProjectStatusControl({ me, project }: { me: Me; project: Project
   const change = useChangeProjectStatus(project.id);
   const latest = useProject(project.id);
   const [open, setOpen] = useState(false);
-  const [target, setTarget] = useState<ProjectStatus | ''>('');
+  const [target, setTarget] = useState<ProjectStatus>(project.status);
   const [override, setOverride] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
 
   const targets = allowedProjectTargets(me, project);
   if (targets.length === 0) return null;
-  const statuses = [...new Set(targets.map((x) => x.status))];
+  const statuses = [...new Set(targets.map((x) => x.status))].filter((s) => s !== project.status);
+  // The current status is pre-selected (like the assignee picker); Save stays disabled until it changes.
+  const changed = target !== project.status;
   const canOverride = targets.some((x) => x.status === target && x.override);
 
   const close = () => {
     setOpen(false);
-    setTarget('');
+    setTarget(project.status);
     setOverride(false);
     setError(null);
   };
   const save = () => {
-    if (!target) return;
+    if (!changed) return;
     setError(null);
     change.mutate(
       { status: target, version: project.version, ...(canOverride && override ? { override: true } : {}) },
@@ -51,7 +53,13 @@ export function ProjectStatusControl({ me, project }: { me: Me; project: Project
 
   return (
     <>
-      <Button variant="secondary" onClick={() => setOpen(true)}>
+      <Button
+        variant="secondary"
+        onClick={() => {
+          setTarget(project.status);
+          setOpen(true);
+        }}
+      >
         {t('change')}
       </Button>
       <Dialog
@@ -64,7 +72,7 @@ export function ProjectStatusControl({ me, project }: { me: Me; project: Project
             <Button variant="secondary" onClick={close} disabled={change.isPending}>
               {tc('cancel')}
             </Button>
-            <Button onClick={save} loading={change.isPending} disabled={!target}>
+            <Button onClick={save} loading={change.isPending} disabled={!changed}>
               {tc('save')}
             </Button>
           </>
@@ -82,7 +90,7 @@ export function ProjectStatusControl({ me, project }: { me: Me; project: Project
           <label className="flex flex-col gap-1.5 text-sm font-medium text-navy-700 dark:text-white">
             {t('target')}
             <Select value={target} onChange={(e) => setTarget(e.target.value as ProjectStatus)} data-autofocus>
-              <option value="">{t('choose')}</option>
+              <option value={project.status}>{t('currentOption', { status: tEnums(`projectStatus.${project.status}`) })}</option>
               {statuses.map((s) => (
                 <option key={s} value={s}>
                   {tEnums(`projectStatus.${s}`)}
