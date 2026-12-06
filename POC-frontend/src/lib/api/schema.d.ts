@@ -3167,8 +3167,9 @@ export interface components {
                 overdue: number;
                 assignedToMe: number;
             };
-            /** @description Member scope - next 7 days */
+            /** @description Caller's own open tasks due in the next 7 days (every role) */
             upcomingDeadlines: components["schemas"]["Task"][];
+            /** @description Minutes the caller logged in the range (every role) */
             loggedMinutesInRange: number;
         };
         ChartData: {

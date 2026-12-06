@@ -989,8 +989,8 @@ components:
         scope: { type: string, enum: [System, Projects, Team, Personal] }
         projects: { type: object, properties: { total: { type: integer }, new: { type: integer }, active: { type: integer }, resolved: { type: integer }, closed: { type: integer } } }
         tasks: { type: object, properties: { total: { type: integer }, new: { type: integer }, active: { type: integer }, blocked: { type: integer }, resolved: { type: integer }, closed: { type: integer }, overdue: { type: integer }, assignedToMe: { type: integer } } }
-        upcomingDeadlines: { type: array, items: { $ref: "#/components/schemas/Task" }, description: Member scope - next 7 days }
-        loggedMinutesInRange: { type: integer }
+        upcomingDeadlines: { type: array, items: { $ref: "#/components/schemas/Task" }, description: "Caller's own open tasks due in the next 7 days (every role)" }
+        loggedMinutesInRange: { type: integer, description: "Minutes the caller logged in the range (every role)" }
     ChartData:
       type: object
       properties:

@@ -54,7 +54,7 @@ export function Dashboard() {
         {(data) => (
           <>
             <SummaryCards data={data} filters={filters} />
-            {data.scope === 'Personal' && <PersonalPanel data={data} />}
+            <PersonalPanel data={data} />
           </>
         )}
       </QueryState>
@@ -163,7 +163,7 @@ function SummaryCards({ data, filters }: { data: DashboardSummary; filters: Filt
   );
 }
 
-/** Member scope: upcoming deadlines and logged time in the range (US7 AS2). */
+/** Every role: my upcoming deadlines and the time I logged in the range (US7 AS2). */
 function PersonalPanel({ data }: { data: DashboardSummary }) {
   const t = useTranslations('dashboard.personal');
   const fmt = useFormat();

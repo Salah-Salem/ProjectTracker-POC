@@ -104,7 +104,7 @@ public class US8_DashboardTests : IAsyncLifetime
         Assert.Equal(1, s.Projects.Total);
         Assert.Equal(4, s.Tasks.Total);
         Assert.Equal(1, s.Tasks.Overdue);
-        Assert.Equal(60, s.LoggedMinutesInRange);
+        Assert.Equal(0, s.LoggedMinutesInRange); // own time only; the member's 60 minutes show in the effort chart
 
         var effort = await ChartAsync(_w.Pm1Client, "effort");
         Assert.Equal([_w.P1.Key], effort.Labels);
@@ -131,7 +131,28 @@ public class US8_DashboardTests : IAsyncLifetime
         Assert.Equal("Team", s.Scope);
         Assert.Equal(3, s.Tasks.Total);        // a1, a2 (team) + a3 (assigned to the leader)
         Assert.Equal(1, s.Tasks.AssignedToMe); // a3 is open
-        Assert.Equal(60, s.LoggedMinutesInRange);
+        Assert.Equal(0, s.LoggedMinutesInRange); // own time only
+    }
+
+    // Every role sees its own work: a PM assigned a task in someone else's project.
+    [Fact]
+    public async Task ProjectManager_AlsoSeesOwnTasks_InOtherProjects()
+    {
+        var today = DateOnly.FromDateTime(_factory.Clock.GetUtcNow().UtcDateTime);
+        await _w.Pm2Client.PostAsJsonAsync($"/api/projects/{_w.P2.Id}/members", new { userId = _w.Pm1.Id }).ShouldBe(HttpStatusCode.Created);
+        var mine = await (await _w.Pm2Client.PostAsJsonAsync($"/api/projects/{_w.P2.Id}/tasks",
+            new { title = "pm1's", assigneeId = _w.Pm1.Id, dueDate = today.AddDays(1) }).ShouldBe(HttpStatusCode.Created)).ReadAsync<TaskResponse>();
+        await _w.Pm1Client.PostAsJsonAsync($"/api/tasks/{mine.Id}/time-logs", new { workDate = today, durationMinutes = 20 }).ShouldBe(HttpStatusCode.Created);
+
+        var s = await SummaryAsync(_w.Pm1Client);
+        Assert.Equal(2, s.Projects.Total);      // P1 (managed) + P2 (member with a task)
+        Assert.Equal(5, s.Tasks.Total);         // P1's 4 + their own task in P2
+        Assert.Equal(1, s.Tasks.AssignedToMe);
+        Assert.Equal(20, s.LoggedMinutesInRange);
+        Assert.Equal([mine.Id], s.UpcomingDeadlines.Select(t => t.Id));
+
+        // Other P2 tasks stay out of PM1's scope.
+        Assert.Equal(0, (await SummaryAsync(_w.Pm1Client, "priority=High&projectId=" + _w.P2.Id)).Tasks.Total);
     }
 
     // Scenario 3

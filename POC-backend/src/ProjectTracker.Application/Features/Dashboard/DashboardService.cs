@@ -4,8 +4,10 @@ namespace ProjectTracker.Application.Features.Dashboard;
 
 /// <summary>
 /// Role-scoped dashboard (US8, FR-035, research R14). Every metric starts from the same scoped
-/// queries — Admin: system; PM: projects they manage; Team Leader: their teams' tasks and their own;
-/// Member: their own tasks and time — then applies the same filters and aggregates in SQL.
+/// queries — Admin: system; PM: projects they manage plus their own tasks; Team Leader: their teams'
+/// tasks and their own; Member: their own tasks and time — then applies the same filters and
+/// aggregates in SQL. Every role also sees the projects they work on (membership or an assigned
+/// task), their own upcoming deadlines and their own logged time.
 /// </summary>
 public sealed class DashboardService(IAppDbContext db, AccessService access)
 {
@@ -28,23 +30,20 @@ public sealed class DashboardService(IAppDbContext db, AccessService access)
 
         var overdue = await Overdue(s).CountAsync(ct);
         var assignedToMe = await s.Tasks.CountAsync(t => t.AssigneeId == me && TaskWorkflow.OpenStatuses.Contains(t.Status), ct);
-        var logged = await InRange(s.Logs, s).SumAsync(l => l.DurationMinutes, ct);
+        // Personal panel (every role): the caller's own logged time and open tasks due soon.
+        var logged = await InRange(s.Logs, s).Where(l => l.UserId == me).SumAsync(l => l.DurationMinutes, ct);
 
-        IReadOnlyList<TaskResponse> upcoming = [];
-        if (s.Name == "Personal")
-        {
-            var until = s.Today.AddDays(UpcomingDays);
-            var tasks = await s.Tasks
-                .Where(t => t.DueDate >= s.Today && t.DueDate <= until && TaskWorkflow.OpenStatuses.Contains(t.Status))
-                .OrderBy(t => t.DueDate).ThenBy(t => t.Id).Take(UpcomingLimit)
-                .Include(t => t.Assignee).Include(t => t.Reporter)
-                .ToListAsync(ct);
-            var ids = tasks.Select(t => t.Id).ToList();
-            var minutes = await db.TimeLogs.Where(l => ids.Contains(l.TaskId) && !l.IsDeleted)
-                .GroupBy(l => l.TaskId).Select(g => new { g.Key, Sum = g.Sum(l => l.DurationMinutes) })
-                .ToDictionaryAsync(x => x.Key, x => x.Sum, ct);
-            upcoming = tasks.Select(t => TaskResponse.From(t, s.Today, minutes.GetValueOrDefault(t.Id))).ToList();
-        }
+        var until = s.Today.AddDays(UpcomingDays);
+        var dueSoon = await s.Tasks
+            .Where(t => t.AssigneeId == me && t.DueDate >= s.Today && t.DueDate <= until && TaskWorkflow.OpenStatuses.Contains(t.Status))
+            .OrderBy(t => t.DueDate).ThenBy(t => t.Id).Take(UpcomingLimit)
+            .Include(t => t.Assignee).Include(t => t.Reporter)
+            .ToListAsync(ct);
+        var ids = dueSoon.Select(t => t.Id).ToList();
+        var minutes = await db.TimeLogs.Where(l => ids.Contains(l.TaskId) && !l.IsDeleted)
+            .GroupBy(l => l.TaskId).Select(g => new { g.Key, Sum = g.Sum(l => l.DurationMinutes) })
+            .ToDictionaryAsync(x => x.Key, x => x.Sum, ct);
+        IReadOnlyList<TaskResponse> upcoming = dueSoon.Select(t => TaskResponse.From(t, s.Today, minutes.GetValueOrDefault(t.Id))).ToList();
 
         return new DashboardSummaryResponse(
             s.Name,
@@ -158,6 +157,7 @@ public sealed class DashboardService(IAppDbContext db, AccessService access)
         var logs = db.TimeLogs.AsNoTracking().Where(l => !l.IsDeleted && !l.Task!.IsArchived && !l.Task.Project!.IsArchived);
         var ledTeams = db.Teams.Where(t => t.TeamLeaderId == me && !t.IsArchived).Select(t => t.Id);
         var memberOf = db.ProjectMembers.Where(m => m.UserId == me && m.IsActive).Select(m => m.ProjectId);
+        var myTaskProjects = db.Tasks.Where(t => t.AssigneeId == me && !t.IsArchived).Select(t => t.ProjectId);
 
         string name;
         switch (access.IsAdmin ? SystemRole.Admin : access.CallerRole)
@@ -167,19 +167,19 @@ public sealed class DashboardService(IAppDbContext db, AccessService access)
                 break;
             case SystemRole.ProjectManager:
                 name = "Projects";
-                projects = projects.Where(p => p.ProjectManagerId == me);
-                tasks = tasks.Where(t => t.Project!.ProjectManagerId == me);
-                logs = logs.Where(l => l.Task!.Project!.ProjectManagerId == me);
+                projects = projects.Where(p => p.ProjectManagerId == me || memberOf.Contains(p.Id) || myTaskProjects.Contains(p.Id));
+                tasks = tasks.Where(t => t.Project!.ProjectManagerId == me || t.AssigneeId == me);
+                logs = logs.Where(l => l.Task!.Project!.ProjectManagerId == me || l.UserId == me);
                 break;
             case SystemRole.TeamLeader:
                 name = "Team";
-                projects = projects.Where(p => memberOf.Contains(p.Id));
+                projects = projects.Where(p => memberOf.Contains(p.Id) || myTaskProjects.Contains(p.Id));
                 tasks = tasks.Where(t => (t.TeamId != null && ledTeams.Contains(t.TeamId.Value)) || t.AssigneeId == me);
                 logs = logs.Where(l => l.UserId == me || (l.Task!.TeamId != null && ledTeams.Contains(l.Task.TeamId.Value)) || l.Task.AssigneeId == me);
                 break;
             default:
                 name = "Personal";
-                projects = projects.Where(p => memberOf.Contains(p.Id));
+                projects = projects.Where(p => memberOf.Contains(p.Id) || myTaskProjects.Contains(p.Id));
                 tasks = tasks.Where(t => t.AssigneeId == me);
                 logs = logs.Where(l => l.UserId == me);
                 break;

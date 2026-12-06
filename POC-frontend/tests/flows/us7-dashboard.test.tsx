@@ -46,6 +46,9 @@ describe('US7 — dashboard', () => {
     const blocked = within(tasks).getByText('Blocked').nextElementSibling;
     expect(blocked).toHaveTextContent('1');
     expect(screen.getByText('Showing: All projects')).toBeInTheDocument();
+    // Managers get the personal panel too: their own logged time and deadlines.
+    expect(screen.getByTestId('card-logged')).toHaveTextContent('2 h 30 m');
+    expect(screen.getByRole('heading', { name: 'Due in the next 7 days' })).toBeInTheDocument();
   });
 
   it('passes every chart the service labels and series unchanged (enum labels translated)', async () => {
