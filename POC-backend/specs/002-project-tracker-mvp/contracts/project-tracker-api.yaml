@@ -878,7 +878,7 @@ components:
       properties:
         name: { type: string, minLength: 1, maxLength: 100 }
         description: { type: [string, "null"], maxLength: 1000 }
-        teamLeaderId: { type: [string, "null"] }
+        teamLeaderId: { type: [string, "null"], description: "Active user with the TeamLeader role; one outside the project joins it (and the team) in the same request" }
 
     Task:
       type: object

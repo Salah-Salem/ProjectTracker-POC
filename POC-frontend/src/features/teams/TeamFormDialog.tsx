@@ -8,6 +8,7 @@ import { ApiError } from 'lib/api/client';
 import type { Member, Team } from 'lib/api/types';
 import { applyApiError, type FormMessage } from 'lib/forms';
 import { Button, Dialog, Field, FormError, Input, Select, Textarea, useToast } from 'components/ui';
+import { useAssignableUsers } from 'features/users/hooks';
 import { useCreateTeam, useUpdateTeam } from './hooks';
 import { TEAM_MAX, teamSchema, type TeamForm } from './schemas';
 
@@ -43,8 +44,10 @@ function TeamFormBody(props: Props) {
     defaultValues: { name: team?.name ?? '', description: team?.description ?? '', teamLeaderId: team?.teamLeader?.id ?? '' },
   });
 
-  // The service accepts only active project members with the TeamLeader role as leaders.
-  const leaders = members.filter((m) => m.role === 'TeamLeader');
+  // Any active user with the TeamLeader role can lead (only Admin/PM open this dialog); one outside the project
+  // joins it on save. The project's members stand in until the full list loads.
+  const everyone = useAssignableUsers(true);
+  const leaders = (everyone.data ?? members).filter((m) => m.role === 'TeamLeader');
   const currentLeader = team?.teamLeader && !leaders.some((m) => m.user.id === team.teamLeader!.id) ? team.teamLeader : null;
   const descriptionLength = useWatch({ control, name: 'description' })?.length ?? 0;
 

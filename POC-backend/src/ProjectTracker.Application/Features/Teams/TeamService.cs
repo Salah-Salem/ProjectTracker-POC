@@ -38,7 +38,7 @@ public sealed partial class TeamService(
 
         var name = request.Name!.Trim();
         if (await NameTakenAsync(projectId, name, null, ct)) return Errors.Conflict(DuplicateName);
-        if (request.TeamLeaderId is { } leaderId && await ValidateLeaderAsync(projectId, leaderId, ct) is { } leaderError)
+        if (request.TeamLeaderId is { } leaderId && await ValidateLeaderAsync(ctx.Project, leaderId, ct) is { } leaderError)
             return leaderError;
 
         var team = new Team { ProjectId = projectId, Name = name, Description = request.Description, TeamLeaderId = request.TeamLeaderId };
@@ -88,7 +88,7 @@ public sealed partial class TeamService(
         var oldLeader = team.TeamLeaderId;
         if (request.TeamLeaderId != oldLeader && request.TeamLeaderId is { } leaderId)
         {
-            if (await ValidateLeaderAsync(team.ProjectId, leaderId, ct) is { } leaderError) return leaderError;
+            if (await ValidateLeaderAsync(ctx.Project, leaderId, ct) is { } leaderError) return leaderError;
             await JoinTeamAsync(team, leaderId, ct);
         }
 
@@ -185,11 +185,15 @@ public sealed partial class TeamService(
         return db.Teams.AnyAsync(t => t.ProjectId == projectId && !t.IsArchived && t.Id != exceptId && t.Name.ToLower() == lower, ct);
     }
 
-    private async Task<Error?> ValidateLeaderAsync(int projectId, string userId, CancellationToken ct)
+    /// <summary>
+    /// The leader must be an active user with the TeamLeader role. Only Admins and the PM set leaders, so a leader
+    /// outside the project joins it in the caller's save.
+    /// </summary>
+    private async Task<Error?> ValidateLeaderAsync(Project project, string userId, CancellationToken ct)
     {
-        var ok = await db.ProjectMembers.AnyAsync(m => m.ProjectId == projectId && m.UserId == userId && m.IsActive &&
-            m.User!.IsActive && m.User.Role == SystemRole.TeamLeader, ct);
-        return ok ? null : Errors.Conflict("The team leader must be an active project member with the TeamLeader role.");
+        var ok = await db.Users.AnyAsync(u => u.Id == userId && u.IsActive && u.Role == SystemRole.TeamLeader, ct);
+        if (!ok) return Errors.Conflict("The team leader must be an active user with the TeamLeader role.");
+        return (await membership.EnsureMemberAsync(project, userId, ct)).Error;
     }
 
     private void JoinTeam(Team team, string userId) =>

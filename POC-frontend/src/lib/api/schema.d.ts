@@ -3061,6 +3061,7 @@ export interface components {
         TeamRequest: {
             name: string;
             description?: string | null;
+            /** @description Active user with the TeamLeader role; one outside the project joins it (and the team) in the same request */
             teamLeaderId?: string | null;
         };
         Task: {

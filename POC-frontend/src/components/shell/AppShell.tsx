@@ -18,7 +18,7 @@ export function AppShell({ children, userMenu }: { children: ReactNode; userMenu
       <MobileNav />
       <div className="flex min-w-0 flex-1 flex-col">
         <Topbar userMenu={userMenu} />
-        <main id="main" tabIndex={-1} className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 md:px-6">
+        <main id="main" tabIndex={-1} className="mx-auto w-full flex-1 px-4 py-6 md:px-6">
           {children}
         </main>
       </div>

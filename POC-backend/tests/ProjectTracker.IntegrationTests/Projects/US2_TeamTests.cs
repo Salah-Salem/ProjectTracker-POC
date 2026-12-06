@@ -79,17 +79,35 @@ public class US2_TeamTests(TrackerFactory factory) : IClassFixture<TrackerFactor
     }
 
     [Fact]
-    public async Task TeamLeader_MustHaveTeamLeaderRole_AndBeProjectMember()
+    public async Task TeamLeader_MustBeActiveWithTeamLeaderRole_AndJoinsProjectIfOutside()
     {
+        var admin = await factory.AdminClientAsync();
         var (project, _, pmClient) = await SetupAsync();
         var plainMember = await factory.CreateUserAsync(SystemRole.Member);
         var outsiderLeader = await factory.CreateUserAsync(SystemRole.TeamLeader);
+        var secondLeader = await factory.CreateUserAsync(SystemRole.TeamLeader);
+        var inactiveLeader = await factory.CreateUserAsync(SystemRole.TeamLeader);
+        await admin.PatchAsJsonAsync($"/api/users/{inactiveLeader.Id}/status", new { isActive = false }).ShouldBe(HttpStatusCode.NoContent);
         await pmClient.PostAsJsonAsync($"/api/projects/{project.Id}/members", new { userId = plainMember.Id }).ShouldBe(HttpStatusCode.Created);
 
         await pmClient.PostAsJsonAsync($"/api/projects/{project.Id}/teams", new { name = "A", teamLeaderId = plainMember.Id })
             .ShouldBe(HttpStatusCode.Conflict);
-        await pmClient.PostAsJsonAsync($"/api/projects/{project.Id}/teams", new { name = "B", teamLeaderId = outsiderLeader.Id })
+        await pmClient.PostAsJsonAsync($"/api/projects/{project.Id}/teams", new { name = "A", teamLeaderId = inactiveLeader.Id })
             .ShouldBe(HttpStatusCode.Conflict);
+
+        // A Team Leader outside the project joins it (and the team) on create...
+        var team = await (await pmClient.PostAsJsonAsync($"/api/projects/{project.Id}/teams", new { name = "B", teamLeaderId = outsiderLeader.Id })
+            .ShouldBe(HttpStatusCode.Created)).ReadAsync<TeamResponse>();
+        Assert.Equal(outsiderLeader.Id, team.TeamLeader?.Id);
+        var members = await (await pmClient.GetAsync($"/api/projects/{project.Id}/members")).ReadAsync<List<MemberResponse>>();
+        Assert.Contains(members.Single(m => m.User.Id == outsiderLeader.Id).Teams, t => t.Id == team.Id);
+
+        // ...and on edit.
+        var updated = await (await pmClient.PutAsJsonAsync($"/api/teams/{team.Id}", new { name = "B", teamLeaderId = secondLeader.Id, version = team.Version })
+            .ShouldBe(HttpStatusCode.OK)).ReadAsync<TeamResponse>();
+        Assert.Equal(secondLeader.Id, updated.TeamLeader?.Id);
+        Assert.True(await factory.WithDbAsync(db => db.ProjectMembers.AnyAsync(m => m.ProjectId == project.Id && m.UserId == secondLeader.Id && m.IsActive)));
+        Assert.True(await factory.WithDbAsync(db => db.TeamMembers.AnyAsync(m => m.TeamId == team.Id && m.UserId == secondLeader.Id && m.IsActive)));
     }
 
     // Scenario 3 and 4

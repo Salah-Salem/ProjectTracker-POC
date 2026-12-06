@@ -250,8 +250,8 @@
       "submit": "Create team",
       "descriptionHint": "{count} / {max} characters",
       "noLeader": "No leader",
-      "leaderHint": "Only project members with the Team leader role can lead a team. The leader is added to the team.",
-      "noLeaders": "No project member has the Team leader role yet.",
+      "leaderHint": "Anyone with the Team leader role can lead a team. The leader is added to the team, and to the project if needed.",
+      "noLeaders": "No active user has the Team leader role yet.",
       "created": "Team {name} created.",
       "updated": "Team {name} saved."
     },
