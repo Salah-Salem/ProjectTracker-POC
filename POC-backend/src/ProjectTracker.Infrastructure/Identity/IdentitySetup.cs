@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.BearerToken;
 using Microsoft.AspNetCore.Identity;
+using ProjectTracker.Infrastructure.Realtime;
 
 namespace ProjectTracker.Infrastructure.Identity;
 
@@ -46,6 +47,7 @@ public static class IdentitySetup
             o.BearerTokenExpiration = TimeSpan.FromMinutes(config.GetValue("Auth:AccessTokenMinutes", 15));
             o.RefreshTokenExpiration = TimeSpan.FromDays(config.GetValue("Auth:RefreshTokenDays", 7));
             o.TimeProvider = clock;
+            o.Events = new BearerTokenEvents { OnMessageReceived = HubCookieAuthentication.Create(config) };
         });
 
         return services;

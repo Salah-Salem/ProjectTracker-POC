@@ -76,6 +76,67 @@ public class RealtimeNotificationTests(TrackerFactory factory) : IClassFixture<T
         Assert.Equal(HttpStatusCode.Unauthorized, res.StatusCode);
     }
 
+    private static HttpRequestMessage CookieRequest(string path, string token, string? origin)
+    {
+        var req = new HttpRequestMessage(HttpMethod.Post, path);
+        req.Headers.Add("Cookie", $"pt_at={token}");
+        if (origin is not null) req.Headers.Add("Origin", origin);
+        return req;
+    }
+
+    [Fact]
+    public async Task SessionCookie_AuthenticatesHub_OnlyFromTheWebAppOrigin_AndOnlyOnHubPaths()
+    {
+        var (_, client) = await factory.CreateUserClientAsync(SystemRole.Member);
+        var token = client.DefaultRequestHeaders.Authorization!.Parameter!;
+        var raw = factory.CreateClient();
+        const string negotiate = "/hubs/notifications/negotiate?negotiateVersion=1";
+
+        Assert.Equal(HttpStatusCode.OK, (await raw.SendAsync(CookieRequest(negotiate, token, TrackerFactory.AppBaseUrl))).StatusCode);
+        // Cross-site WebSocket hijacking: a foreign or missing Origin gets no identity from the cookie.
+        Assert.Equal(HttpStatusCode.Unauthorized, (await raw.SendAsync(CookieRequest(negotiate, token, "https://evil.test"))).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await raw.SendAsync(CookieRequest(negotiate, token, null))).StatusCode);
+        // The REST API still requires the Authorization header.
+        var api = CookieRequest("/api/notifications/read-all", token, TrackerFactory.AppBaseUrl);
+        api.Method = HttpMethod.Patch;
+        Assert.Equal(HttpStatusCode.Unauthorized, (await raw.SendAsync(api)).StatusCode);
+    }
+
+    /// <summary>The browser's exact path: WebSocket only, no negotiate, identity from the cookie.</summary>
+    [Fact]
+    public async Task BrowserStyleWebSocket_WithSessionCookie_ReceivesPush()
+    {
+        var (project, pm) = await ProjectAsync();
+        var (member, memberClient) = await MemberAsync(pm, project.Id);
+        var token = memberClient.DefaultRequestHeaders.Authorization!.Parameter!;
+
+        var hub = new HubConnectionBuilder()
+            .WithUrl(new Uri(factory.Server.BaseAddress, "hubs/notifications"), o =>
+            {
+                o.Transports = HttpTransportType.WebSockets;
+                o.SkipNegotiation = true;
+                o.WebSocketFactory = async (ctx, ct) =>
+                {
+                    var ws = factory.Server.CreateWebSocketClient();
+                    ws.ConfigureRequest = r =>
+                    {
+                        r.Headers.Cookie = $"pt_at={token}";
+                        r.Headers.Origin = TrackerFactory.AppBaseUrl;
+                    };
+                    return await ws.ConnectAsync(ctx.Uri, ct);
+                };
+            })
+            .AddJsonProtocol(o => o.PayloadSerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter()))
+            .Build();
+        var channel = Channel.CreateUnbounded<NotificationResponse>();
+        hub.On<NotificationResponse>("NotificationReceived", n => channel.Writer.TryWrite(n));
+        await hub.StartAsync();
+        await using var _ = hub;
+
+        var task = await CreateTaskAsync(pm, project.Id, new { title = "Over WS", assigneeId = member.Id });
+        Assert.Equal(task.Id, (await NextAsync(channel.Reader, NotificationType.TaskAssigned)).RelatedEntityId);
+    }
+
     [Fact]
     public async Task AssignedUser_ReceivesPush_WithStoredNotification()
     {

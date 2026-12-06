@@ -22,8 +22,11 @@ public static class EndpointRouteBuilderExtensions
         app.MapAdminEndpoints();
         app.MapDashboardEndpoints();
 
-        // Real-time notifications; reached through the web BFF (/bff/hubs/notifications).
-        app.MapHub<NotificationHub>(NotificationHub.Path).RequireAuthorization();
+        // Real-time notifications over a WebSocket proxied by the web BFF (/bff/hubs/notifications).
+        // Closing at token expiry makes the browser reconnect with a fresh token, so a deactivated
+        // user or ended session loses the stream within one access-token lifetime.
+        app.MapHub<NotificationHub>(NotificationHub.Path, o => o.CloseOnAuthenticationExpiration = true)
+            .RequireAuthorization();
         return app;
     }
 }

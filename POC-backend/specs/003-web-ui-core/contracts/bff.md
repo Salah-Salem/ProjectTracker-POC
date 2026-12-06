@@ -40,6 +40,25 @@ the spec 002 contract, unchanged.
   A failure there is ignored.
 - **Response**: always `204`, and clears `pt_at` and `pt_rt` (`Max-Age=0`).
 
+## `POST /bff/auth/session`
+
+- **Purpose**: called right before the notification WebSocket (re)connects, so its handshake
+  carries a valid `pt_at`.
+- **Response**: `204` when `pt_at` is present, or after refreshing it from `pt_rt` (both cookies
+  re-issued). `401` + `X-Session-Ended: 1` when the session cannot be refreshed.
+
+## `GET /bff/hubs/notifications` (WebSocket)
+
+- A Next.js `rewrites()` entry, not a route handler (route handlers cannot carry a WebSocket
+  upgrade). It is proxied unchanged to `{PT_API_BASE_URL}/hubs/notifications`.
+- One socket per tab: WebSockets only, `skipNegotiation`, so the browser makes exactly one request.
+- **Auth**: the service accepts the `pt_at` cookie as the bearer token on `/hubs/*` only, and only
+  when `Origin` is in `Realtime:AllowedOrigins` (default: the origin of `Email:AppBaseUrl`).
+  Tokens stay in httpOnly cookies.
+- The service closes the socket when the access token expires. The client calls
+  `/bff/auth/session` and reconnects.
+- Rewrites are fixed at build time, so `PT_API_BASE_URL` must be set for `next build`.
+
 ## `GET|POST|PUT|PATCH|DELETE /bff/api/{...path}`
 
 **Forwarding**
