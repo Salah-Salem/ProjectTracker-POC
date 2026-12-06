@@ -1,6 +1,13 @@
 'use client';
 
-import { HttpTransportType, HubConnectionBuilder, HubConnectionState, LogLevel, type HubConnection } from '@microsoft/signalr';
+import {
+  HttpTransportType,
+  HubConnectionBuilder,
+  HubConnectionState,
+  LogLevel,
+  type HubConnection,
+  type ILogger,
+} from '@microsoft/signalr';
 import { classify } from 'lib/api/client';
 import type { Notification } from 'lib/api/types';
 
@@ -42,6 +49,18 @@ const emit = <K extends keyof StreamHandlers>(key: K, ...args: Parameters<Stream
 
 class SessionEndedError extends Error {}
 
+/**
+ * Connection failures are expected (API restart, network drop, token expiry) and are retried
+ * below, so they are reported as warnings. SignalR's default logger uses `console.error`, which
+ * the Next.js dev overlay surfaces as a page error.
+ */
+const logger: ILogger = {
+  log(level, message) {
+    if (process.env.NODE_ENV !== 'development' || level < LogLevel.Warning || level === LogLevel.None) return;
+    console.warn(`[notifications] ${message}`);
+  },
+};
+
 /** Refreshes the access cookie if needed; the WebSocket handshake cannot do it itself. */
 async function ensureSession(): Promise<void> {
   const res = await fetch('/bff/auth/session', { method: 'POST', headers: { 'X-PT-Client': 'web' }, credentials: 'same-origin' });
@@ -72,7 +91,7 @@ function build(): HubConnection {
     .withAutomaticReconnect({
       nextRetryDelayInMilliseconds: (ctx) => (sessionEnded ? null : delayFor(ctx.previousRetryCount + 1)),
     })
-    .configureLogging(process.env.NODE_ENV === 'development' ? LogLevel.Warning : LogLevel.None)
+    .configureLogging(logger)
     .build();
 
   hub.on('NotificationReceived', (n: Notification) => emit('onNotification', n));

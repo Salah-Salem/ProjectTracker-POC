@@ -586,6 +586,13 @@
       "title": "Page not found",
       "body": "The page you're looking for doesn't exist or you can't see it.",
       "home": "Go to the dashboard"
+    },
+    "errorPage": {
+      "title": "Something went wrong",
+      "body": "This page ran into an unexpected problem. Try again, or go back to the dashboard.",
+      "retry": "Try again",
+      "home": "Go to the dashboard",
+      "reference": "Reference: {digest}"
     }
   },
   "validation": {
