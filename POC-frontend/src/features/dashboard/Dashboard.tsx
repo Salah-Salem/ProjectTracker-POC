@@ -19,13 +19,11 @@ import { readDashboardFilters } from './url-filters';
 
 const DEFAULT_RANGE_DAYS = 30; // the service's default: the last 30 days up to today
 const OPEN: TaskStatus[] = TASK_STATUSES.filter((s) => s !== 'Resolved' && s !== 'Closed');
-const PERSONAL_CHARTS: ChartEndpoint[] = ['tasks-by-status', 'tasks-by-priority', 'tasks-over-time', 'time-summary'];
-const MANAGER_CHARTS: ChartEndpoint[] = ['projects-by-status', 'tasks-by-status', 'tasks-by-priority', 'tasks-over-time', 'workload', 'effort', 'overdue-by-project'];
+const PERSONAL_CHARTS: ChartEndpoint[] = ['tasks-by-status', 'tasks-by-priority', 'time-summary'];
+const MANAGER_CHARTS: ChartEndpoint[] = ['projects-by-status', 'tasks-by-status', 'tasks-by-priority', 'workload', 'effort', 'overdue-by-project'];
 const SERIES_KEYS: Record<string, string> = {
   Projects: 'projects',
   Tasks: 'tasks',
-  Created: 'created',
-  Completed: 'completed',
   'Open tasks': 'openTasks',
   Estimated: 'estimated',
   Logged: 'logged',
@@ -211,7 +209,6 @@ function Charts({ filters, charts }: { filters: Filters; charts: ChartEndpoint[]
     'projects-by-status': useDashboardChart('projects-by-status', filters, on('projects-by-status')),
     'tasks-by-status': useDashboardChart('tasks-by-status', filters, on('tasks-by-status')),
     'tasks-by-priority': useDashboardChart('tasks-by-priority', filters, on('tasks-by-priority')),
-    'tasks-over-time': useDashboardChart('tasks-over-time', filters, on('tasks-over-time')),
     workload: useDashboardChart('workload', filters, on('workload')),
     effort: useDashboardChart('effort', filters, on('effort')),
     'overdue-by-project': useDashboardChart('overdue-by-project', filters, on('overdue-by-project')),
@@ -235,7 +232,6 @@ function Charts({ filters, charts }: { filters: Filters; charts: ChartEndpoint[]
     'projects-by-status': (l) => tEnums(`projectStatus.${l}`),
     'tasks-by-status': (l) => t(`groups.${l}`),
     'tasks-by-priority': (l) => tEnums(`priority.${l}`),
-    'tasks-over-time': day,
     'time-summary': day,
   };
   const isTime = (k: ChartEndpoint) => k === 'effort' || k === 'time-summary';
@@ -250,7 +246,7 @@ function Charts({ filters, charts }: { filters: Filters; charts: ChartEndpoint[]
       formatValue: isTime(key) ? minutes : count,
       formatTick: isTime(key) ? hoursTick : undefined,
     };
-    if (key === 'tasks-over-time' || key === 'time-summary') return <LineChart {...props} />;
+    if (key === 'time-summary') return <LineChart {...props} />;
     return <BarChart {...props} horizontal={key === 'workload'} />;
   }
 
@@ -262,7 +258,7 @@ function Charts({ filters, charts }: { filters: Filters; charts: ChartEndpoint[]
           query={q[k]}
           title={title(k)}
           description={desc(k)}
-          className={k === 'tasks-over-time' || k === 'time-summary' ? 'lg:col-span-2' : undefined}
+          className={k === 'time-summary' ? 'lg:col-span-2' : undefined}
           formatSeries={series}
           formatLabel={labelFor[k]}
           formatValue={isTime(k) ? minutes : count}

@@ -486,8 +486,6 @@
     "series": {
       "projects": "Projects",
       "tasks": "Tasks",
-      "created": "Created",
-      "completed": "Completed",
       "openTasks": "Open tasks",
       "estimated": "Estimated",
       "logged": "Logged",
@@ -506,10 +504,6 @@
       "tasks-by-priority": {
         "title": "Tasks by priority",
         "description": "How many tasks have each priority."
-      },
-      "tasks-over-time": {
-        "title": "Created vs. completed",
-        "description": "Tasks created and completed on each day of the range."
       },
       "workload": {
         "title": "Workload",

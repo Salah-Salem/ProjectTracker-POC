@@ -107,7 +107,7 @@ public class InfrastructureTests(TrackerFactory factory) : IClassFixture<Tracker
         "/api/tasks/{taskId}/time-logs", "/api/time-logs", "/api/time-logs/{timeLogId}",
         "/api/notifications", "/api/notifications/unread-count", "/api/notifications/{notificationId}/read", "/api/notifications/read-all",
         "/api/dashboard/summary", "/api/dashboard/projects-by-status", "/api/dashboard/tasks-by-status", "/api/dashboard/tasks-by-priority",
-        "/api/dashboard/tasks-over-time", "/api/dashboard/workload", "/api/dashboard/effort", "/api/dashboard/overdue-by-project",
+        "/api/dashboard/workload", "/api/dashboard/effort", "/api/dashboard/overdue-by-project",
         "/api/dashboard/time-summary", "/api/admin/email-settings", "/api/admin/audit-logs",
     ];
 

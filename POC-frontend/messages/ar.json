@@ -486,8 +486,6 @@
     "series": {
       "projects": "المشاريع",
       "tasks": "المهام",
-      "created": "المُنشأة",
-      "completed": "المكتملة",
       "openTasks": "المهام المفتوحة",
       "estimated": "المقدّر",
       "logged": "المسجّل",
@@ -506,10 +504,6 @@
       "tasks-by-priority": {
         "title": "المهام حسب الأولوية",
         "description": "عدد المهام لكل أولوية."
-      },
-      "tasks-over-time": {
-        "title": "المُنشأة مقابل المكتملة",
-        "description": "المهام المُنشأة والمكتملة في كل يوم من الفترة."
       },
       "workload": {
         "title": "عبء العمل",

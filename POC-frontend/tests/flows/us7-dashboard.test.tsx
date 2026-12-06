@@ -64,7 +64,6 @@ describe('US7 — dashboard', () => {
     const workload = await chart('Workload');
     expect(workload.data.labels).toEqual(['Mona Member', 'Tara Leader']);
     expect((await chart('Overdue by project')).data.series).toEqual([{ name: 'Overdue tasks', data: [1, 0] }]);
-    expect((await chart('Created vs. completed')).data.series.map((s) => s.name)).toEqual(['Created', 'Completed']);
     expect(screen.queryByRole('heading', { name: 'My logged time' })).not.toBeInTheDocument();
   });
 
@@ -108,7 +107,7 @@ describe('US7 — dashboard', () => {
     await waitFor(() => {
       const filtered = seen.filter((s) => s.params.get('projectId') === '1' && s.params.get('priority') === 'High').map((s) => s.endpoint);
       expect(new Set(filtered)).toEqual(
-        new Set(['summary', 'projects-by-status', 'tasks-by-status', 'tasks-by-priority', 'tasks-over-time', 'workload', 'effort', 'overdue-by-project']),
+        new Set(['summary', 'projects-by-status', 'tasks-by-status', 'tasks-by-priority', 'workload', 'effort', 'overdue-by-project']),
       );
     });
     const chips = screen.getByRole('group', { name: 'Active filters' });

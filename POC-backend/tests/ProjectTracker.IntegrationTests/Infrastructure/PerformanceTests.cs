@@ -117,7 +117,6 @@ public class PerformanceTests(PerformanceTests.SeededFactory factory, ITestOutpu
     [InlineData("projects-by-status")]
     [InlineData("tasks-by-status")]
     [InlineData("tasks-by-priority")]
-    [InlineData("tasks-over-time")]
     [InlineData("workload")]
     [InlineData("effort")]
     [InlineData("overdue-by-project")]

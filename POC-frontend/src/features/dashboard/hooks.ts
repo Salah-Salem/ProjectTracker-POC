@@ -20,7 +20,6 @@ export const CHART_ENDPOINTS = [
   'projects-by-status',
   'tasks-by-status',
   'tasks-by-priority',
-  'tasks-over-time',
   'workload',
   'effort',
   'overdue-by-project',

@@ -97,30 +97,6 @@ public sealed class DashboardService(IAppDbContext db, AccessService access)
         return ChartData.Single("Tasks", Enum.GetValues<Priority>().Select(p => (p.ToString(), (double)counts.GetValueOrDefault(p))));
     }
 
-    /// <summary>Tasks created and completed (Resolved/Closed) per day in the range.</summary>
-    public async Task<Result<ChartData>> TasksOverTimeAsync(DashboardQuery query, CancellationToken ct)
-    {
-        if (Build(query) is not { } s) return RangeError();
-        var (start, end) = Bounds(s);
-
-        var created = await s.Tasks.Where(t => t.CreatedAt >= start && t.CreatedAt < end).Select(t => t.CreatedAt).ToListAsync(ct);
-        var completed = await s.Tasks
-            .Where(t => (t.Status == WorkTaskStatus.Resolved || t.Status == WorkTaskStatus.Closed)
-                && (t.ResolvedAt ?? t.UpdatedAt) >= start && (t.ResolvedAt ?? t.UpdatedAt) < end)
-            .Select(t => t.ResolvedAt ?? t.UpdatedAt)
-            .ToListAsync(ct);
-
-        var days = Days(s).ToList();
-        var createdByDay = created.GroupBy(DateOnly.FromDateTime).ToDictionary(g => g.Key, g => g.Count());
-        var completedByDay = completed.GroupBy(DateOnly.FromDateTime).ToDictionary(g => g.Key, g => g.Count());
-        return new ChartData(
-            days.Select(Label).ToList(),
-            [
-                new ChartSeries("Created", days.Select(d => (double)createdByDay.GetValueOrDefault(d)).ToList()),
-                new ChartSeries("Completed", days.Select(d => (double)completedByDay.GetValueOrDefault(d)).ToList()),
-            ]);
-    }
-
     /// <summary>Open tasks per assignee.</summary>
     public async Task<Result<ChartData>> WorkloadAsync(DashboardQuery query, CancellationToken ct)
     {
@@ -246,9 +222,6 @@ public sealed class DashboardService(IAppDbContext db, AccessService access)
 
     private static IQueryable<TimeLog> InRange(IQueryable<TimeLog> logs, Scope s) =>
         logs.Where(l => l.WorkDate >= s.From && l.WorkDate <= s.To);
-
-    private static (DateTime Start, DateTime End) Bounds(Scope s) =>
-        (s.From.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc), s.To.AddDays(1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc));
 
     private static IEnumerable<DateOnly> Days(Scope s)
     {

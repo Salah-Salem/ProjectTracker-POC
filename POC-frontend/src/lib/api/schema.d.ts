@@ -2572,44 +2572,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/dashboard/tasks-over-time": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Two series (created and completed) per day in range */
-        get: {
-            parameters: {
-                query?: {
-                    /** @description default: 30 days ago */
-                    from?: components["parameters"]["dFrom"];
-                    /** @description default: today */
-                    to?: components["parameters"]["dTo"];
-                    projectId?: components["parameters"]["dProjectId"];
-                    teamId?: components["parameters"]["dTeamId"];
-                    assigneeId?: components["parameters"]["dAssigneeId"];
-                    status?: components["parameters"]["dStatus"];
-                    priority?: components["parameters"]["dPriority"];
-                };
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                200: components["responses"]["Series"];
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/dashboard/workload": {
         parameters: {
             query?: never;

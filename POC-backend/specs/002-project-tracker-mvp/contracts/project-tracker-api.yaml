@@ -626,8 +626,6 @@ paths:
     get: { tags: [Dashboard], summary: Grouped New/Active/Resolved/Closed plus Blocked, parameters: *dashFilters, responses: { "200": { $ref: "#/components/responses/Series" } } }
   /api/dashboard/tasks-by-priority:
     get: { tags: [Dashboard], parameters: *dashFilters, responses: { "200": { $ref: "#/components/responses/Series" } } }
-  /api/dashboard/tasks-over-time:
-    get: { tags: [Dashboard], summary: "Two series (created and completed) per day in range", parameters: *dashFilters, responses: { "200": { $ref: "#/components/responses/Series" } } }
   /api/dashboard/workload:
     get: { tags: [Dashboard], summary: Open tasks per assignee, parameters: *dashFilters, responses: { "200": { $ref: "#/components/responses/Series" } } }
   /api/dashboard/effort:

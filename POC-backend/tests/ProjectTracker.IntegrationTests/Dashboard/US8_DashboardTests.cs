@@ -181,12 +181,6 @@ public class US8_DashboardTests : IAsyncLifetime
         var overdue = await ChartAsync(_w.Admin, "overdue-by-project");
         Assert.Equal(1, Value(overdue, _w.P1.Key));
         Assert.Equal(1, Value(overdue, _w.P2.Key));
-
-        var overTime = await ChartAsync(_w.Admin, "tasks-over-time");
-        Assert.Equal(["Created", "Completed"], overTime.Series.Select(x => x.Name));
-        Assert.Equal(31, overTime.Labels.Count); // default range: last 30 days through today
-        Assert.Equal(6, overTime.Series[0].Values.Sum());
-        Assert.Equal(1, overTime.Series[1].Values.Sum());
     }
 
     // Scenario 5
@@ -208,9 +202,9 @@ public class US8_DashboardTests : IAsyncLifetime
         var today = DateOnly.FromDateTime(_factory.Clock.GetUtcNow().UtcDateTime);
         var range = $"from={today:yyyy-MM-dd}&to={today:yyyy-MM-dd}";
         Assert.Equal(45, (await SummaryAsync(_w.MemberClient, range)).LoggedMinutesInRange);
-        var oneDay = await ChartAsync(a, "tasks-over-time", range);
+        var oneDay = await ChartAsync(a, "time-summary", range);
         Assert.Single(oneDay.Labels);
-        var old = await ChartAsync(a, "tasks-over-time", "from=2001-01-01&to=2001-01-10");
+        var old = await ChartAsync(a, "time-summary", "from=2001-01-01&to=2001-01-10");
         Assert.Equal(10, old.Labels.Count);
         Assert.Equal(0, old.Series[0].Values.Sum());
         await a.GetAsync("/api/dashboard/summary?from=2026-02-01&to=2026-01-01").ShouldBe(HttpStatusCode.BadRequest);

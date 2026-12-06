@@ -156,7 +156,6 @@ function build() {
     'projects-by-status': chart(['New', 'Active', 'OnHold', 'Resolved', 'Closed'], 'Projects', [0, 2, 0, 0, 0]),
     'tasks-by-status': chart(['New', 'Active', 'Resolved', 'Closed', 'Blocked'], 'Tasks', [4, 5, 1, 1, 1]),
     'tasks-by-priority': chart(['Low', 'Medium', 'High', 'Critical'], 'Tasks', [0, 11, 0, 0]),
-    'tasks-over-time': { labels: ['2026-11-30', '2026-12-01'], series: [{ name: 'Created', values: [3, 1] }, { name: 'Completed', values: [0, 1] }] },
     workload: chart([people.member.displayName, people.tl.displayName], 'Open tasks', [7, 0]),
     effort: { labels: ['WEB', 'OPS'], series: [{ name: 'Estimated', values: [600, 0] }, { name: 'Logged', values: [150, 0] }] },
     'overdue-by-project': chart(['WEB', 'OPS'], 'Overdue tasks', [1, 0]),
