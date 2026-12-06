@@ -98,7 +98,10 @@ describe('US3 — task page', () => {
     await user.click(await screen.findByRole('button', { name: /change status/i }));
     const select = screen.getByRole('combobox', { name: /new status/i });
     const values = within(select).getAllByRole('option').map((o) => o.getAttribute('value')).filter(Boolean);
-    expect(values).toEqual(['ToDo', 'InReview', 'Blocked', 'Resolved']);
+    expect(values).toEqual(['InProgress', 'ToDo', 'InReview', 'Blocked', 'Resolved']);
+    expect(select).toHaveValue('InProgress');
+    expect(screen.getByRole('option', { name: 'In progress (current)' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^save$/i })).toBeDisabled();
     await user.selectOptions(select, 'InReview');
     await user.type(screen.getByLabelText(/^note/i), 'Ready for review');
     await user.click(screen.getByRole('button', { name: /^save$/i }));

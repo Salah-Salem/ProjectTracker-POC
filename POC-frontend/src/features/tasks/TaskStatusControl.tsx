@@ -19,16 +19,17 @@ export function TaskStatusControl({ task, targets }: { task: Task; targets: Targ
   const change = useChangeTaskStatus(task.id);
   const latest = useTask(task.id);
   const [open, setOpen] = useState(false);
-  const [target, setTarget] = useState<TaskStatus | ''>('');
+  const [target, setTarget] = useState<TaskStatus>(task.status);
   const [note, setNote] = useState('');
   const [error, setError] = useState<ApiError | null>(null);
   if (targets.length === 0) return null;
 
-  const chosen = targets.find((x) => x.status === target);
+  // The current status is pre-selected (like the assignee picker); Save stays disabled until it changes.
+  const chosen = target === task.status ? undefined : targets.find((x) => x.status === target);
   const noteError = statusNoteSchema.safeParse(note).success ? null : 'validation.maxLength';
   const close = () => {
     setOpen(false);
-    setTarget('');
+    setTarget(task.status);
     setNote('');
     setError(null);
   };
@@ -49,7 +50,13 @@ export function TaskStatusControl({ task, targets }: { task: Task; targets: Targ
 
   return (
     <>
-      <Button variant="secondary" onClick={() => setOpen(true)}>
+      <Button
+        variant="secondary"
+        onClick={() => {
+          setTarget(task.status);
+          setOpen(true);
+        }}
+      >
         {t('change')}
       </Button>
       <Dialog
@@ -80,12 +87,14 @@ export function TaskStatusControl({ task, targets }: { task: Task; targets: Targ
           <label className="flex flex-col gap-1.5 text-sm font-medium text-navy-700 dark:text-white">
             {t('target')}
             <Select value={target} onChange={(e) => setTarget(e.target.value as TaskStatus)} data-autofocus>
-              <option value="">{t('choose')}</option>
-              {targets.map((x) => (
-                <option key={`${x.status}-${x.override}`} value={x.status}>
-                  {x.override ? t('overrideOption', { status: tEnums(`taskStatus.${x.status}`) }) : tEnums(`taskStatus.${x.status}`)}
-                </option>
-              ))}
+              <option value={task.status}>{t('currentOption', { status: tEnums(`taskStatus.${task.status}`) })}</option>
+              {targets
+                .filter((x) => x.status !== task.status)
+                .map((x) => (
+                  <option key={`${x.status}-${x.override}`} value={x.status}>
+                    {x.override ? t('overrideOption', { status: tEnums(`taskStatus.${x.status}`) }) : tEnums(`taskStatus.${x.status}`)}
+                  </option>
+                ))}
             </Select>
           </label>
           {chosen?.override && (

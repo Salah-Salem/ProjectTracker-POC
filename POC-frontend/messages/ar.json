@@ -366,12 +366,12 @@
       "title": "تغيير حالة المهمة",
       "current": "الحالة الحالية",
       "target": "الحالة الجديدة",
-      "choose": "اختر حالة",
       "note": "ملاحظة",
       "overrideOption": "{status} (تجاوز)",
       "overrideWarning": "سيؤدي هذا إلى إغلاق المهمة خارج سير العمل المعتاد، ويُسجَّل ذلك في السجل.",
       "confirmOverride": "إغلاق المهمة",
-      "changed": "تم تغيير الحالة."
+      "changed": "تم تغيير الحالة.",
+      "currentOption": "{status} (الحالية)"
     },
     "assignee": {
       "change": "تغيير المُسنَد إليه",

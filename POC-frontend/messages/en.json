@@ -366,12 +366,12 @@
       "title": "Change task status",
       "current": "Current status",
       "target": "New status",
-      "choose": "Choose a status",
       "note": "Note",
       "overrideOption": "{status} (override)",
       "overrideWarning": "This closes the task outside the normal workflow. It is recorded in the history.",
       "confirmOverride": "Close task",
-      "changed": "Status changed."
+      "changed": "Status changed.",
+      "currentOption": "{status} (current)"
     },
     "assignee": {
       "change": "Change assignee",
