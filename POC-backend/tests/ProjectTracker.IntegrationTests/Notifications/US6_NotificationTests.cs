@@ -78,8 +78,10 @@ public class US6_NotificationTests(TrackerFactory factory) : IClassFixture<Track
         Assert.Equal(new[] { leader.Id, alice.Id, bob.Id }.Order(), held.Order());
 
         // Removal notifications.
-        await s.PmClient.DeleteAsync($"/api/teams/{team.Id}/members/{alice.Id}").ShouldBe(HttpStatusCode.NoContent);
+        // Leaving the team also leaves the project; Alice still has an open task, so it is unassigned explicitly.
+        await s.PmClient.DeleteAsync($"/api/teams/{team.Id}/members/{alice.Id}?openTasks=unassign").ShouldBe(HttpStatusCode.NoContent);
         Assert.Contains(alice.Id, await RecipientsOfAsync(NotificationType.TeamMemberRemoved, s.Project.Id));
+        Assert.Contains(alice.Id, await RecipientsOfAsync(NotificationType.ProjectMemberRemoved, s.Project.Id));
 
         // actionRoute points at the related entity.
         var inbox = await InboxAsync(aliceClient);

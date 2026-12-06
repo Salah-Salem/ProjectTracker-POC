@@ -192,13 +192,19 @@ describe('team member candidates', () => {
   const team = { id: 1, teamLeader: { id: 'tl' }, isArchived: false };
   const onTeam = [{ user: { id: 'tl' } }, { user: { id: 'mem' } }];
 
-  it('Admin/PM: every active non-Admin user not already on the team', () => {
-    expect(can.teamMemberCandidates(pm, project(), team, onTeam, members, everyone).map((p) => p.user.id)).toEqual(['pm', 'x', 'out']);
-    expect(can.teamMemberCandidates(admin, project(), team, onTeam, members, everyone).map((p) => p.user.id)).toEqual(['pm', 'x', 'out']);
+  // 'x' is on team 2 of the project: one team per project, so never offered for team 1.
+  it('Admin/PM: every active non-Admin user not on this or another team of the project', () => {
+    expect(can.teamMemberCandidates(pm, project(), team, onTeam, members, everyone).map((p) => p.user.id)).toEqual(['pm', 'out']);
+    expect(can.teamMemberCandidates(admin, project(), team, onTeam, members, everyone).map((p) => p.user.id)).toEqual(['pm', 'out']);
   });
 
-  it('Team Leader of the team: project members only, never Admins', () => {
-    expect(can.teamMemberCandidates(tl, project(), team, onTeam, members, everyone).map((p) => p.user.id)).toEqual(['pm', 'x']);
+  it('Team Leader of the team: project members on no other team, never Admins', () => {
+    expect(can.teamMemberCandidates(tl, project(), team, onTeam, members, everyone).map((p) => p.user.id)).toEqual(['pm']);
+  });
+
+  it("a member's own team still counts as theirs (not \"another team\")", () => {
+    const team2 = { id: 2, teamLeader: undefined, isArchived: false };
+    expect(can.teamMemberCandidates(pm, project(), team2, [{ user: { id: 'x' } }], members, everyone).map((p) => p.user.id)).toEqual(['pm', 'out']);
   });
 
   it('nobody else, and nothing on archived teams', () => {
@@ -216,6 +222,16 @@ describe('team capabilities', () => {
     expect(can.canManageTeams(tl, project())).toBe(false);
     expect(can.canManageTeams(member, project())).toBe(false);
     expect(can.canManageTeams(admin, project({ isArchived: true }))).toBe(false);
+  });
+
+  it('canRemoveTeamMembers: Admin or PM only (it also removes from the project); not when archived', () => {
+    const own = { id: 1, teamLeader: { id: 'tl' }, isArchived: false };
+    expect(can.canRemoveTeamMembers(admin, project(), own)).toBe(true);
+    expect(can.canRemoveTeamMembers(pm, project(), own)).toBe(true);
+    expect(can.canRemoveTeamMembers(tl, project(), own)).toBe(false);
+    expect(can.canRemoveTeamMembers(member, project(), own)).toBe(false);
+    expect(can.canRemoveTeamMembers(pm, project(), { ...own, isArchived: true })).toBe(false);
+    expect(can.canRemoveTeamMembers(pm, project({ isArchived: true }), own)).toBe(false);
   });
 
   it("canManageTeamMembers: Admin, PM or the team's own leader; not when archived", () => {

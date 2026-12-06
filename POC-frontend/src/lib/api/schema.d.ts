@@ -1455,7 +1455,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Admin, PM, or this team's leader. A Team Leader may add active project members only; for an Admin/PM, an active user outside the project joins it in the same request. */
+        /** Admin, PM, or this team's leader. A Team Leader may add active project members only; for an Admin/PM, an active user outside the project joins it in the same request. A user belongs to at most one non-archived team per project (409 otherwise; this also applies to team leaders). */
         post: {
             parameters: {
                 query?: never;
@@ -1498,10 +1498,16 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Admin, PM, or this team's leader. */
+        /**
+         * Admin or PM only. Removing a team member also removes them from the team's project (the project's own
+         *     PM only leaves the team). If the user has open assigned tasks in the project, returns 409 listing them
+         *     unless `openTasks=unassign` is given.
+         */
         delete: {
             parameters: {
-                query?: never;
+                query?: {
+                    openTasks?: "unassign";
+                };
                 header?: never;
                 path: {
                     teamId: components["parameters"]["teamId"];
@@ -1518,6 +1524,8 @@ export interface paths {
                     };
                     content?: never;
                 };
+                403: components["responses"]["Problem"];
+                409: components["responses"]["Problem"];
             };
         };
         options?: never;

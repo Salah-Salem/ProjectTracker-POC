@@ -391,7 +391,7 @@ paths:
     parameters: [ { $ref: "#/components/parameters/teamId" } ]
     post:
       tags: [Teams]
-      summary: Admin, PM, or this team's leader. A Team Leader may add active project members only; for an Admin/PM, an active user outside the project joins it in the same request.
+      summary: Admin, PM, or this team's leader. A Team Leader may add active project members only; for an Admin/PM, an active user outside the project joins it in the same request. A user belongs to at most one non-archived team per project (409 otherwise; this also applies to team leaders).
       requestBody: { $ref: "#/components/requestBodies/UserRef" }
       responses:
         "201": { description: Added, content: { application/json: { schema: { $ref: "#/components/schemas/Member" } } } }
@@ -400,8 +400,16 @@ paths:
     parameters: [ { $ref: "#/components/parameters/teamId" }, { name: userId, in: path, required: true, schema: { type: string } } ]
     delete:
       tags: [Teams]
-      summary: Admin, PM, or this team's leader.
-      responses: { "204": { description: Removed } }
+      summary: |
+        Admin or PM only. Removing a team member also removes them from the team's project (the project's own
+        PM only leaves the team). If the user has open assigned tasks in the project, returns 409 listing them
+        unless `openTasks=unassign` is given.
+      parameters:
+        - { name: openTasks, in: query, schema: { type: string, enum: [unassign] } }
+      responses:
+        "204": { description: Removed }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
 
   # ---------------- Tasks ----------------
   /api/projects/{projectId}/tasks:

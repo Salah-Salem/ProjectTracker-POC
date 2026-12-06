@@ -22,7 +22,8 @@ export const CURRENT_PASSWORD = 'Current#1';
 /** A Problem Details error response. */
 export function problem(
   status: number,
-  extra: { detail?: string; errors?: Record<string, string[]>; title?: string; headers?: Record<string, string> } = {},
+  // Any other key is a Problem Details extension member (RFC 9457), e.g. `openTasks` on a member-removal 409.
+  extra: { detail?: string; errors?: Record<string, string[]>; title?: string; headers?: Record<string, string> } & Record<string, unknown> = {},
 ) {
   const { headers, ...body } = extra;
   return HttpResponse.json(

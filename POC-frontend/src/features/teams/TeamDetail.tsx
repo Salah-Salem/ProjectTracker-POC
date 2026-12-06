@@ -8,7 +8,7 @@ import { MdArchive, MdChevronLeft, MdPersonAdd } from 'react-icons/md';
 import { isApiError } from 'lib/api/client';
 import type { ProjectDetail, TeamDetail as Team } from 'lib/api/types';
 import { errorMessageKey } from 'lib/forms';
-import { canManageTeamMembers, canManageTeams, managesProject, teamMemberCandidates, type Me, type PersonOption } from 'lib/permissions';
+import { canManageTeamMembers, canManageTeams, canRemoveTeamMembers, managesProject, teamMemberCandidates, type Me, type PersonOption } from 'lib/permissions';
 import { useAssignableUsers } from 'features/users/hooks';
 import { useFormat } from 'lib/use-format';
 import { useCurrentUser } from 'features/auth/me';
@@ -42,6 +42,7 @@ function Loaded({ team, project, me }: { team: Team; project: ProjectDetail; me:
   const t = useTranslations('teams');
   const canEdit = canManageTeams(me, project) && !team.isArchived;
   const canEditMembers = canManageTeamMembers(me, project, team);
+  const canRemoveMembers = canRemoveTeamMembers(me, project, team);
   const members = useProjectMembers(project.id, canEdit || canEditMembers);
   // Admin/PM may add any active non-Admin user (the service adds them to the project); a TL only project members.
   const everyone = useAssignableUsers(canEditMembers && managesProject(me, project));
@@ -102,7 +103,14 @@ function Loaded({ team, project, me }: { team: Team; project: ProjectDetail; me:
         </dl>
       </Card>
 
-      <MembersCard team={team} canEditMembers={canEditMembers} candidates={candidates} anyUser={managesProject(me, project)} />
+      <MembersCard
+        team={team}
+        canEditMembers={canEditMembers}
+        canRemoveMembers={canRemoveMembers}
+        pmId={project.projectManager?.id}
+        candidates={candidates}
+        anyUser={managesProject(me, project)}
+      />
 
       {canEdit && members.data && (
         <TeamFormDialog mode="edit" team={team} open={editing} onClose={() => setEditing(false)} projectId={project.id} members={members.data} />
@@ -111,13 +119,23 @@ function Loaded({ team, project, me }: { team: Team; project: ProjectDetail; me:
   );
 }
 
-function MembersCard({ team, canEditMembers, candidates, anyUser }: { team: Team; canEditMembers: boolean; candidates?: PersonOption[]; anyUser: boolean }) {
+type MembersCardProps = {
+  team: Team;
+  /** Add members: Admin, PM or the team's leader. */
+  canEditMembers: boolean;
+  /** Remove members (also removes them from the project): Admin or PM only. */
+  canRemoveMembers: boolean;
+  pmId?: string;
+  candidates?: PersonOption[];
+  anyUser: boolean;
+};
+
+function MembersCard({ team, canEditMembers, canRemoveMembers, pmId, candidates, anyUser }: MembersCardProps) {
   const t = useTranslations('teams');
   const fmt = useFormat();
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState<TeamMemberRow | null>(null);
   const rows = team.members ?? [];
-  // const candidates = (projectMembers ?? []).filter((m) => !rows.some((r) => r.user.id === m.user.id));
 
   return (
     <Card>
@@ -157,7 +175,7 @@ function MembersCard({ team, canEditMembers, candidates, anyUser }: { team: Team
             { id: 'openTasks', header: t('members.openTasks'), align: 'end', cell: (r) => fmt.number(r.openTasks) },
             { id: 'estimated', header: t('members.estimated'), align: 'end', cell: (r) => fmt.minutes(r.estimatedMinutes) },
             { id: 'logged', header: t('members.logged'), align: 'end', cell: (r) => fmt.minutes(r.loggedMinutes) },
-            ...(canEditMembers
+            ...(canRemoveMembers
               ? [
                   {
                     id: 'actions',
@@ -176,7 +194,7 @@ function MembersCard({ team, canEditMembers, candidates, anyUser }: { team: Team
         />
       )}
       {canEditMembers && candidates && <AddMemberDialog open={adding} onClose={() => setAdding(false)} team={team} candidates={candidates} anyUser={anyUser} />}
-      {canEditMembers && <RemoveMemberDialog member={removing} onClose={() => setRemoving(null)} team={team} />}
+      {canRemoveMembers && <RemoveMemberDialog member={removing} onClose={() => setRemoving(null)} team={team} pmId={pmId} />}
     </Card>
   );
 }
@@ -261,11 +279,17 @@ function AddMemberBody({ onClose, team, candidates, anyUser }: { onClose: () => 
   );
 }
 
-function RemoveMemberDialog({ member, onClose, team }: { member: TeamMemberRow | null; onClose: () => void; team: Team }) {
+/**
+ * Removing a team member also removes them from the project (the PM only leaves the team). If they still have
+ * open tasks the service answers 409 with the list; the dialog shows it and the next confirm unassigns them.
+ */
+function RemoveMemberDialog({ member, onClose, team, pmId }: { member: TeamMemberRow | null; onClose: () => void; team: Team; pmId?: string }) {
   const t = useTranslations('teams.members');
   const toast = useToast();
   const remove = useRemoveTeamMember(team.projectId, team.id);
   const isLeader = !!member && team.teamLeader?.id === member.user.id;
+  const isPm = !!member && member.user.id === pmId;
+  const openTasks = isApiError(remove.error) ? remove.error.openTasks : undefined;
   const close = () => {
     remove.reset();
     onClose();
@@ -278,26 +302,45 @@ function RemoveMemberDialog({ member, onClose, team }: { member: TeamMemberRow |
       title={t('removeTitle')}
       body={
         <>
-          <p>{t('removeBody', { name: member?.user.displayName ?? '', team: team.name })}</p>
+          <p>{t(isPm ? 'removeBodyPm' : 'removeBody', { name: member?.user.displayName ?? '', team: team.name })}</p>
           {isLeader && <p className="mt-2 font-medium">{t('removeLeaderNote')}</p>}
         </>
       }
-      confirmLabel={t('remove')}
+      confirmLabel={openTasks ? t('unassignAndRemove') : t('remove')}
       onCancel={close}
       onConfirm={() =>
         member &&
-        remove.mutate(member.user.id, {
-          onSuccess: () => {
-            toast.success('teams.members.removed', { name: member.user.displayName });
-            close();
+        remove.mutate(
+          { userId: member.user.id, unassign: !!openTasks },
+          {
+            onSuccess: () => {
+              toast.success(isPm ? 'teams.members.removed' : 'teams.members.removedFromProject', { name: member.user.displayName });
+              close();
+            },
           },
-        })
+        )
       }
     >
-      {remove.isError && (
-        <div className="mt-3">
-          <FormError messageKey={errorMessageKey(remove.error)} />
+      {openTasks ? (
+        <div role="alert" className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-100">
+          <p>{t('openTasksIntro', { name: member?.user.displayName ?? '', count: openTasks.length })}</p>
+          <ul className="mt-1 list-inside list-disc">
+            {openTasks.map((task) => (
+              <li key={task.id}>
+                <bdi dir="ltr" className="font-mono">
+                  {task.key}
+                </bdi>{' '}
+                <bdi>{task.title}</bdi>
+              </li>
+            ))}
+          </ul>
         </div>
+      ) : (
+        remove.isError && (
+          <div className="mt-3">
+            <FormError messageKey={errorMessageKey(remove.error)} detail={isApiError(remove.error) ? remove.error.detail : undefined} />
+          </div>
+        )
       )}
     </ConfirmDialog>
   );

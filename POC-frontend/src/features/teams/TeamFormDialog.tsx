@@ -46,8 +46,10 @@ function TeamFormBody(props: Props) {
 
   // Any active user with the TeamLeader role can lead (only Admin/PM open this dialog); one outside the project
   // joins it on save. The project's members stand in until the full list loads.
+  // The leader joins the team, and a person is on at most one team per project: skip leaders already on another team.
   const everyone = useAssignableUsers(true);
-  const leaders = (everyone.data ?? members).filter((m) => m.role === 'TeamLeader');
+  const onOtherTeam = new Set(members.filter((m) => m.teams.some((x) => x.id !== team?.id)).map((m) => m.user.id));
+  const leaders = (everyone.data ?? members).filter((m) => m.role === 'TeamLeader' && !onOtherTeam.has(m.user.id));
   const currentLeader = team?.teamLeader && !leaders.some((m) => m.user.id === team.teamLeader!.id) ? team.teamLeader : null;
   const descriptionLength = useWatch({ control, name: 'description' })?.length ?? 0;
 

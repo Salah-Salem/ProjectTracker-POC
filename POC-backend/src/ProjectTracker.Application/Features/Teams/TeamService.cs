@@ -38,7 +38,7 @@ public sealed partial class TeamService(
 
         var name = request.Name!.Trim();
         if (await NameTakenAsync(projectId, name, null, ct)) return Errors.Conflict(DuplicateName);
-        if (request.TeamLeaderId is { } leaderId && await ValidateLeaderAsync(ctx.Project, leaderId, ct) is { } leaderError)
+        if (request.TeamLeaderId is { } leaderId && await ValidateLeaderAsync(ctx.Project, leaderId, null, ct) is { } leaderError)
             return leaderError;
 
         var team = new Team { ProjectId = projectId, Name = name, Description = request.Description, TeamLeaderId = request.TeamLeaderId };
@@ -88,7 +88,7 @@ public sealed partial class TeamService(
         var oldLeader = team.TeamLeaderId;
         if (request.TeamLeaderId != oldLeader && request.TeamLeaderId is { } leaderId)
         {
-            if (await ValidateLeaderAsync(ctx.Project, leaderId, ct) is { } leaderError) return leaderError;
+            if (await ValidateLeaderAsync(ctx.Project, leaderId, team.Id, ct) is { } leaderError) return leaderError;
             await JoinTeamAsync(team, leaderId, ct);
         }
 
@@ -126,6 +126,7 @@ public sealed partial class TeamService(
         var userId = request.UserId!;
         var existing = await db.TeamMembers.FirstOrDefaultAsync(m => m.TeamId == teamId && m.UserId == userId, ct);
         if (existing is { IsActive: true }) return Errors.Conflict("The user is already a member of this team.");
+        if (await OtherTeamErrorAsync(team.ProjectId, userId, team.Id, ct) is { } otherTeam) return otherTeam;
 
         var projectMember = await db.ProjectMembers.AsNoTracking()
             .FirstOrDefaultAsync(m => m.ProjectId == team.ProjectId && m.UserId == userId && m.IsActive, ct);
@@ -149,22 +150,35 @@ public sealed partial class TeamService(
         return new MemberResponse(UserSummary.From(user)!, user.Role, joinedAt, [new TeamRef(team.Id, team.Name)]);
     }
 
-    public async Task<Result> RemoveMemberAsync(int teamId, string userId, CancellationToken ct)
+    /// <summary>
+    /// Removing a team member also removes them from the team's project (Admin or the PM only, because it ends a
+    /// project membership). Their open tasks in the project are refused (409) unless <c>openTasks=unassign</c>.
+    /// The project's own manager only leaves the team: they can't be removed from the project they manage.
+    /// </summary>
+    public async Task<Result> RemoveMemberAsync(int teamId, string userId, RemoveMemberQuery query, CancellationToken ct)
     {
         var (team, ctx) = await LoadAsync(teamId, ct);
         if (team is null || ctx is not { CanSee: true }) return Errors.NotFound(Entity);
-        if (!AccessService.CanManageTeamMembers(ctx, teamId)) return Errors.Forbidden("Only an Admin, the PM or this team's leader can change its members.");
+        if (!ctx.CanManage)
+            return Errors.Forbidden("Only an Admin or the project's manager can remove team members, because it also removes them from the project.");
         if (team.IsArchived || ctx.Project.IsArchived) return Errors.Conflict("Archived teams are read-only.");
 
         var member = await db.TeamMembers.FirstOrDefaultAsync(m => m.TeamId == teamId && m.UserId == userId && m.IsActive, ct);
         if (member is null) return Errors.NotFound("Team member");
 
-        member.IsActive = false;
-        if (team.TeamLeaderId == userId) team.TeamLeaderId = null;
+        if (ctx.Project.ProjectManagerId == userId)
+        {
+            member.IsActive = false;
+            if (team.TeamLeaderId == userId) team.TeamLeaderId = null;
+        }
+        else if (await membership.LeaveProjectAsync(ctx.Project, userId, query.OpenTasks, ct) is { } leaveError)
+            return leaveError; // also ends this team membership and clears the leader
+
         notifications.Notify(userId, access.CallerId, NotificationType.TeamMemberRemoved,
             $"Removed from team {team.Name}", $"You were removed from team {team.Name} in {ctx.Project.Key}.", NotificationEntities.Project, team.ProjectId);
         audit.Record(access.CallerId, "team.member_removed", Entity, team.Id, new { UserId = userId });
-        await db.SaveChangesAsync(ct);
+        if (await db.TrySaveAsync(ct) is { } saveError) return saveError;
+        logger.LogInformation("User {UserId} removed from team {TeamId} by {ActorId}", userId, teamId, access.CallerId);
         return Result.Ok();
     }
 
@@ -189,11 +203,28 @@ public sealed partial class TeamService(
     /// The leader must be an active user with the TeamLeader role. Only Admins and the PM set leaders, so a leader
     /// outside the project joins it in the caller's save.
     /// </summary>
-    private async Task<Error?> ValidateLeaderAsync(Project project, string userId, CancellationToken ct)
+    private async Task<Error?> ValidateLeaderAsync(Project project, string userId, int? teamId, CancellationToken ct)
     {
         var ok = await db.Users.AnyAsync(u => u.Id == userId && u.IsActive && u.Role == SystemRole.TeamLeader, ct);
         if (!ok) return Errors.Conflict("The team leader must be an active user with the TeamLeader role.");
+        // The leader joins the team, so the one-team-per-project rule applies to them too.
+        if (await OtherTeamErrorAsync(project.Id, userId, teamId, ct) is { } otherTeam) return otherTeam;
         return (await membership.EnsureMemberAsync(project, userId, ct)).Error;
+    }
+
+    /// <summary>
+    /// A user belongs to at most one team per project: a 409 naming the other active, non-archived team of the
+    /// project they are in (other than <paramref name="exceptTeamId"/>), or null when they are free to join.
+    /// </summary>
+    private async Task<Error?> OtherTeamErrorAsync(int projectId, string userId, int? exceptTeamId, CancellationToken ct)
+    {
+        var other = await db.TeamMembers
+            .Where(m => m.UserId == userId && m.IsActive && m.TeamId != exceptTeamId
+                && m.Team!.ProjectId == projectId && !m.Team.IsArchived)
+            .Select(m => m.Team!.Name)
+            .FirstOrDefaultAsync(ct);
+        return other is null ? null
+            : Errors.Conflict($"The user is already a member of team \"{other}\" in this project. Remove them from that team first.");
     }
 
     private void JoinTeam(Team team, string userId) =>

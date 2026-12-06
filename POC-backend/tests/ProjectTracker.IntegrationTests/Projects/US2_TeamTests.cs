@@ -246,11 +246,102 @@ public class US2_TeamTests(TrackerFactory factory) : IClassFixture<TrackerFactor
         var other = await (await pmClient.PostAsJsonAsync($"/api/projects/{project.Id}/teams", new { name = "Other" })).ReadAsync<TeamResponse>();
 
         await leaderClient.PostAsJsonAsync($"/api/teams/{mine.Id}/members", new { userId = worker.Id }).ShouldBe(HttpStatusCode.Created);
-        await leaderClient.DeleteAsync($"/api/teams/{mine.Id}/members/{worker.Id}").ShouldBe(HttpStatusCode.NoContent);
+        // Removing a team member also removes them from the project, so only an Admin or the PM may do it.
+        await leaderClient.DeleteAsync($"/api/teams/{mine.Id}/members/{worker.Id}").ShouldBe(HttpStatusCode.Forbidden);
         await leaderClient.PostAsJsonAsync($"/api/teams/{other.Id}/members", new { userId = worker.Id }).ShouldBe(HttpStatusCode.Forbidden);
         await leaderClient.PutAsJsonAsync($"/api/teams/{mine.Id}", new { name = "Renamed", version = mine.Version }).ShouldBe(HttpStatusCode.Forbidden);
+    }
 
+    [Fact]
+    public async Task RemovingTeamMember_AlsoRemovesThemFromTheProject()
+    {
+        var (project, _, pmClient) = await SetupAsync();
+        var worker = await factory.CreateUserAsync(SystemRole.Member);
+        var team = await (await pmClient.PostAsJsonAsync($"/api/projects/{project.Id}/teams", new { name = "Core" })).ReadAsync<TeamResponse>();
+        await pmClient.PostAsJsonAsync($"/api/teams/{team.Id}/members", new { userId = worker.Id }).ShouldBe(HttpStatusCode.Created);
+
+        await pmClient.DeleteAsync($"/api/teams/{team.Id}/members/{worker.Id}").ShouldBe(HttpStatusCode.NoContent);
+
+        var members = await (await pmClient.GetAsync($"/api/projects/{project.Id}/members")).ReadAsync<List<MemberResponse>>();
+        Assert.DoesNotContain(members, m => m.User.Id == worker.Id);
+        Assert.True(await factory.WithDbAsync(db => db.ProjectMembers.AnyAsync(m => m.ProjectId == project.Id && m.UserId == worker.Id && !m.IsActive)));
         Assert.True(await factory.WithDbAsync(db => db.Notifications.AnyAsync(n => n.RecipientId == worker.Id && n.Type == NotificationType.TeamMemberRemoved)));
+        Assert.True(await factory.WithDbAsync(db => db.Notifications.AnyAsync(n => n.RecipientId == worker.Id && n.Type == NotificationType.ProjectMemberRemoved)));
+    }
+
+    [Fact]
+    public async Task RemovingTeamMember_WithOpenTasks_Conflicts_UnlessUnassign()
+    {
+        var (project, _, pmClient) = await SetupAsync();
+        var worker = await factory.CreateUserAsync(SystemRole.Member);
+        var team = await (await pmClient.PostAsJsonAsync($"/api/projects/{project.Id}/teams", new { name = "Core" })).ReadAsync<TeamResponse>();
+        await pmClient.PostAsJsonAsync($"/api/teams/{team.Id}/members", new { userId = worker.Id }).ShouldBe(HttpStatusCode.Created);
+        var task = await (await pmClient.PostAsJsonAsync($"/api/projects/{project.Id}/tasks", new { title = "Open", assigneeId = worker.Id })
+            .ShouldBe(HttpStatusCode.Created)).ReadAsync<TaskResponse>();
+
+        var refused = await pmClient.DeleteAsync($"/api/teams/{team.Id}/members/{worker.Id}").ShouldBe(HttpStatusCode.Conflict);
+        Assert.Contains(task.Key, await refused.Content.ReadAsStringAsync());
+        // Nothing changed: still on the team and in the project.
+        Assert.True(await factory.WithDbAsync(db => db.TeamMembers.AnyAsync(m => m.TeamId == team.Id && m.UserId == worker.Id && m.IsActive)));
+
+        await pmClient.DeleteAsync($"/api/teams/{team.Id}/members/{worker.Id}?openTasks=unassign").ShouldBe(HttpStatusCode.NoContent);
+        var after = await (await pmClient.GetAsync($"/api/tasks/{task.Id}")).ReadAsync<TaskResponse>();
+        Assert.Null(after.Assignee);
+        Assert.False(await factory.WithDbAsync(db => db.ProjectMembers.AnyAsync(m => m.ProjectId == project.Id && m.UserId == worker.Id && m.IsActive)));
+    }
+
+    [Fact]
+    public async Task RemovingTheProjectManager_FromATeam_KeepsThemInTheProject()
+    {
+        var (project, pm, pmClient) = await SetupAsync();
+        var team = await (await pmClient.PostAsJsonAsync($"/api/projects/{project.Id}/teams", new { name = "Core" })).ReadAsync<TeamResponse>();
+        await pmClient.PostAsJsonAsync($"/api/teams/{team.Id}/members", new { userId = pm.Id }).ShouldBe(HttpStatusCode.Created);
+
+        await pmClient.DeleteAsync($"/api/teams/{team.Id}/members/{pm.Id}").ShouldBe(HttpStatusCode.NoContent);
+
+        Assert.False(await factory.WithDbAsync(db => db.TeamMembers.AnyAsync(m => m.TeamId == team.Id && m.UserId == pm.Id && m.IsActive)));
+        Assert.True(await factory.WithDbAsync(db => db.ProjectMembers.AnyAsync(m => m.ProjectId == project.Id && m.UserId == pm.Id && m.IsActive)));
+    }
+
+    [Fact]
+    public async Task User_CanBeOnOnlyOneTeamPerProject_ButOnTeamsOfDifferentProjects()
+    {
+        var admin = await factory.AdminClientAsync();
+        var (project, pm, pmClient) = await factory.CreateProjectWithPmAsync(admin);
+        var worker = await factory.CreateUserAsync(SystemRole.Member);
+        var backend = await (await pmClient.PostAsJsonAsync($"/api/projects/{project.Id}/teams", new { name = "Backend" })).ReadAsync<TeamResponse>();
+        var frontend = await (await pmClient.PostAsJsonAsync($"/api/projects/{project.Id}/teams", new { name = "Frontend" })).ReadAsync<TeamResponse>();
+
+        await pmClient.PostAsJsonAsync($"/api/teams/{backend.Id}/members", new { userId = worker.Id }).ShouldBe(HttpStatusCode.Created);
+        var refused = await pmClient.PostAsJsonAsync($"/api/teams/{frontend.Id}/members", new { userId = worker.Id }).ShouldBe(HttpStatusCode.Conflict);
+        Assert.Contains("Backend", await refused.Content.ReadAsStringAsync());
+
+        // An archived team no longer counts.
+        await pmClient.PostAsync($"/api/teams/{backend.Id}/archive", null).ShouldBe(HttpStatusCode.NoContent);
+        await pmClient.PostAsJsonAsync($"/api/teams/{frontend.Id}/members", new { userId = worker.Id }).ShouldBe(HttpStatusCode.Created);
+
+        // A team in another project is fine.
+        var other = await admin.CreateProjectAsync(pm.Id, "Mobile");
+        var mobile = await (await pmClient.PostAsJsonAsync($"/api/projects/{other.Id}/teams", new { name = "Mobile" })).ReadAsync<TeamResponse>();
+        await pmClient.PostAsJsonAsync($"/api/teams/{mobile.Id}/members", new { userId = worker.Id }).ShouldBe(HttpStatusCode.Created);
+    }
+
+    [Fact]
+    public async Task TeamLeader_CannotLeadATeam_WhileOnAnotherTeamOfTheProject()
+    {
+        var (project, _, pmClient) = await SetupAsync();
+        var leader = await factory.CreateUserAsync(SystemRole.TeamLeader);
+        var first = await (await pmClient.PostAsJsonAsync($"/api/projects/{project.Id}/teams", new { name = "First", teamLeaderId = leader.Id })
+            .ShouldBe(HttpStatusCode.Created)).ReadAsync<TeamResponse>();
+
+        await pmClient.PostAsJsonAsync($"/api/projects/{project.Id}/teams", new { name = "Second", teamLeaderId = leader.Id }).ShouldBe(HttpStatusCode.Conflict);
+
+        var second = await (await pmClient.PostAsJsonAsync($"/api/projects/{project.Id}/teams", new { name = "Second" })).ReadAsync<TeamResponse>();
+        await pmClient.PutAsJsonAsync($"/api/teams/{second.Id}", new { name = "Second", teamLeaderId = leader.Id, version = second.Version })
+            .ShouldBe(HttpStatusCode.Conflict);
+        // Re-saving their own team with the same leader is not a conflict.
+        await pmClient.PutAsJsonAsync($"/api/teams/{first.Id}", new { name = "First renamed", teamLeaderId = leader.Id, version = first.Version })
+            .ShouldBe(HttpStatusCode.OK);
     }
 
     [Fact]

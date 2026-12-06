@@ -51,7 +51,13 @@ export function useAddTeamMember(projectId: number, teamId: number) {
 export function useRemoveTeamMember(projectId: number, teamId: number) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (userId: string) => unwrap(api.DELETE('/api/teams/{teamId}/members/{userId}', { params: { path: { teamId, userId } } })),
+    /** Also removes the user from the project; `unassign` unassigns their open tasks instead of a 409. */
+    mutationFn: ({ userId, unassign = false }: { userId: string; unassign?: boolean }) =>
+      unwrap(
+        api.DELETE('/api/teams/{teamId}/members/{userId}', {
+          params: { path: { teamId, userId }, query: unassign ? { openTasks: 'unassign' } : undefined },
+        }),
+      ),
     onSuccess: () => invalidate.teamChanged(qc, projectId, teamId),
   });
 }

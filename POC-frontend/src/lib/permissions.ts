@@ -59,6 +59,10 @@ export const canManageTeams = (me: Me, project: ProjectLike) => !project.isArchi
 export const canManageTeamMembers = (me: Me, project: ProjectLike, team: TeamLike & { isArchived: boolean }) =>
   !project.isArchived && !team.isArchived && (managesProject(me, project) || team.teamLeader?.id === me.id);
 
+/** Removing a team member also removes them from the project, so only Admins and the PM may (not the team's leader). */
+export const canRemoveTeamMembers = (me: Me, project: ProjectLike, team: TeamLike & { isArchived: boolean }) =>
+  !project.isArchived && !team.isArchived && managesProject(me, project);
+
 export const canEditTask = (me: Me, project: ProjectLike, teams: readonly TeamLike[], task: TaskLike) =>
   !project.isArchived && !task.isArchived && (managesProject(me, project) || leadsTeam(me, teams, task.teamId));
 
@@ -101,19 +105,23 @@ export function assigneeOptions(
 }
 
 /**
- * Who an "Add team member" select offers: same sources as {@link assigneeOptions}, minus the people already
- * on the team. Admin/PM pick from everyone; a Team Leader from the project's members.
+ * Who an "Add team member" select offers: same sources as {@link assigneeOptions}, minus the people already on
+ * this team or on another team of the project. Admin/PM pick from everyone; a Team Leader from the project's members.
  */
 export function teamMemberCandidates(
   me: Me,
   project: ProjectLike,
   team: TeamLike & { isArchived: boolean },
   onTeam: readonly { user: { id: string } }[],
-  members: readonly PersonOption[],
+  members: readonly (PersonOption & MemberLike)[],
   everyone?: readonly PersonOption[],
 ): PersonOption[] {
   if (!canManageTeamMembers(me, project, team)) return [];
-  const taken = new Set(onTeam.map((m) => m.user.id));
+  // Already on this team, or on another (non-archived) team of the project: one team per project.
+  const taken = new Set([
+    ...onTeam.map((m) => m.user.id),
+    ...members.filter((m) => m.teams.some((t) => t.id !== team.id)).map((m) => m.user.id),
+  ]);
   const source = managesProject(me, project) ? (everyone ?? members) : members;
   return source.filter((p) => notAdmin(p) && !taken.has(p.user.id));
 }

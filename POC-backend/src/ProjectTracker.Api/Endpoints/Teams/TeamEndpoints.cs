@@ -36,9 +36,10 @@ public static class TeamEndpoints
             .WithName("AddTeamMember").WithSummary("Add a project member to the team (Admin, PM or the team's leader)")
             .Produces<MemberResponse>(StatusCodes.Status201Created);
 
-        group.MapDelete("/{teamId:int}/members/{userId}", async (int teamId, string userId, TeamService teams, CancellationToken ct) =>
-                (await teams.RemoveMemberAsync(teamId, userId, ct)).ToHttp())
-            .WithName("RemoveTeamMember").WithSummary("Remove a team member (Admin, PM or the team's leader)");
+        group.MapDelete("/{teamId:int}/members/{userId}", async (int teamId, string userId, [AsParameters] RemoveMemberQuery query,
+                TeamService teams, CancellationToken ct) =>
+                (await teams.RemoveMemberAsync(teamId, userId, query, ct)).ToHttp())
+            .WithName("RemoveTeamMember").WithSummary("Remove a team member and from the project (Admin or the project's PM)");
 
         return app;
     }

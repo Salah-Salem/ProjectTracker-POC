@@ -16,21 +16,30 @@ export type ApiErrorKind =
 
 export type FieldErrors = Record<string, string[]>;
 
+/** A task blocking a member's removal (the `openTasks` extension of a 409 from a member-removal endpoint). */
+export type OpenTaskRef = { id: number; key: string; title: string };
+
 export class ApiError extends Error {
   readonly fieldErrors: FieldErrors;
   readonly detail?: string;
+  /** Present on a 409 refusing to remove a member who still has open tasks. */
+  readonly openTasks?: OpenTaskRef[];
 
   constructor(
     readonly kind: ApiErrorKind,
     readonly status: number,
-    opts: { fieldErrors?: FieldErrors; detail?: string } = {},
+    opts: { fieldErrors?: FieldErrors; detail?: string; openTasks?: OpenTaskRef[] } = {},
   ) {
     super(`${kind} (${status})`);
     this.name = 'ApiError';
     this.fieldErrors = opts.fieldErrors ?? {};
     this.detail = opts.detail;
+    this.openTasks = opts.openTasks;
   }
 }
+
+const isOpenTaskRef = (v: unknown): v is OpenTaskRef =>
+  !!v && typeof v === 'object' && typeof (v as OpenTaskRef).id === 'number' && typeof (v as OpenTaskRef).key === 'string';
 
 export const isApiError = (e: unknown): e is ApiError => e instanceof ApiError;
 
@@ -47,7 +56,11 @@ export function classify(status: number, headers: Headers, body: unknown): ApiEr
   if (status === 422 && errors) return new ApiError('Validation', status, { fieldErrors: errors, detail });
   if (status === 403) return new ApiError('Forbidden', status, { detail });
   if (status === 404) return new ApiError('NotFound', status, { detail });
-  if (status === 409) return new ApiError('Conflict', status, { detail });
+  if (status === 409) {
+    const raw = (body as { openTasks?: unknown } | null)?.openTasks;
+    const openTasks = Array.isArray(raw) ? raw.filter(isOpenTaskRef) : undefined;
+    return new ApiError('Conflict', status, { detail, ...(openTasks?.length ? { openTasks } : {}) });
+  }
   if (status === 413 || status === 415) return new ApiError('BadRequest', status, { detail });
   if (status === 429) return new ApiError('RateLimited', status, { detail });
   return new ApiError(status >= 400 && status < 500 ? 'BadRequest' : 'Unavailable', status, { detail });

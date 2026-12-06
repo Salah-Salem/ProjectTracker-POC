@@ -93,25 +93,39 @@ public sealed partial class MembershipService(
         if (project.ProjectManagerId == userId)
             return Errors.Conflict("The Project Manager cannot be removed; assign a different manager first.");
 
-        var member = await db.ProjectMembers.FirstOrDefaultAsync(m => m.ProjectId == projectId && m.UserId == userId && m.IsActive, ct);
-        if (member is null) return Errors.NotFound("Member");
+        var isMember = await db.ProjectMembers.AnyAsync(m => m.ProjectId == projectId && m.UserId == userId && m.IsActive, ct);
+        if (!isMember) return Errors.NotFound("Member");
 
-        if (await HandleOpenTasksAsync(projectId, userId, query.OpenTasks, ct) is { } taskError) return taskError;
-
-        member.IsActive = false;
-        var teamMemberships = await db.TeamMembers
-            .Where(tm => tm.UserId == userId && tm.IsActive && tm.Team!.ProjectId == projectId).ToListAsync(ct);
-        foreach (var tm in teamMemberships) tm.IsActive = false;
-        var ledTeams = await db.Teams.Where(t => t.ProjectId == projectId && t.TeamLeaderId == userId).ToListAsync(ct);
-        foreach (var team in ledTeams) team.TeamLeaderId = null;
-
-        notifications.Notify(userId, access.CallerId, NotificationType.ProjectMemberRemoved,
-            $"Removed from {project.Key}", $"You were removed from project {project.Name}.", NotificationEntities.Project, projectId);
-        audit.Record(access.CallerId, "project.member_removed", Entity, projectId, new { UserId = userId });
+        if (await LeaveProjectAsync(project, userId, query.OpenTasks, ct) is { } leaveError) return leaveError;
 
         if (await db.TrySaveAsync(ct) is { } saveError) return saveError;
         logger.LogInformation("User {UserId} removed from project {ProjectId} by {ActorId}", userId, projectId, access.CallerId);
         return Result.Ok();
+    }
+
+    /// <summary>
+    /// Takes the user out of the project without saving, so the caller's save commits it together with its own change
+    /// (removing a project member, or removing a team member, which also leaves the project). Their open tasks are
+    /// refused (409) unless <paramref name="openTasks"/> is "unassign"; their team memberships end and the teams they
+    /// lead lose their leader. The caller must have checked <see cref="ProjectContext.CanManage"/> and that the user
+    /// is not the project's manager.
+    /// </summary>
+    public async Task<Error?> LeaveProjectAsync(Project project, string userId, string? openTasks, CancellationToken ct)
+    {
+        if (await HandleOpenTasksAsync(project.Id, userId, openTasks, ct) is { } taskError) return taskError;
+
+        var member = await db.ProjectMembers.FirstOrDefaultAsync(m => m.ProjectId == project.Id && m.UserId == userId && m.IsActive, ct);
+        if (member is not null) member.IsActive = false;
+        var teamMemberships = await db.TeamMembers
+            .Where(tm => tm.UserId == userId && tm.IsActive && tm.Team!.ProjectId == project.Id).ToListAsync(ct);
+        foreach (var tm in teamMemberships) tm.IsActive = false;
+        var ledTeams = await db.Teams.Where(t => t.ProjectId == project.Id && t.TeamLeaderId == userId).ToListAsync(ct);
+        foreach (var team in ledTeams) team.TeamLeaderId = null;
+
+        notifications.Notify(userId, access.CallerId, NotificationType.ProjectMemberRemoved,
+            $"Removed from {project.Key}", $"You were removed from project {project.Name}.", NotificationEntities.Project, project.Id);
+        audit.Record(access.CallerId, "project.member_removed", Entity, project.Id, new { UserId = userId });
+        return null;
     }
 
     /// <summary>Open-task handling on removal (filled by US3: 409 unless openTasks=unassign).</summary>
