@@ -84,13 +84,13 @@ describe('US3 — task page', () => {
     renderApp(<TaskDetail taskId={3} />, { url: '/tasks/3' });
     expect(await screen.findByRole('heading', { name: 'Task WEB-3' })).toBeInTheDocument();
     expect(screen.getByText('WEB-3')).toHaveAttribute('dir', 'ltr');
-    expect(screen.getAllByText('In progress').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Active').length).toBeGreaterThan(0);
     expect(screen.getByText('Paul Manager', { selector: 'dd *, dd' })).toBeInTheDocument();
     expect(screen.getByText('2 h')).toBeInTheDocument(); // estimate 120 min
     const history = await screen.findByRole('list', { name: /history/i });
     const items = within(history).getAllByRole('listitem');
     expect(items[0]).toHaveTextContent(/assigned/i);
-    expect(items[1]).toHaveTextContent(/New.*In progress/);
+    expect(items[1]).toHaveTextContent(/New.*Active/);
   });
 
   it('offers only allowed status targets to the assignee and records the change', async () => {
@@ -98,15 +98,15 @@ describe('US3 — task page', () => {
     await user.click(await screen.findByRole('button', { name: /change status/i }));
     const select = screen.getByRole('combobox', { name: /new status/i });
     const values = within(select).getAllByRole('option').map((o) => o.getAttribute('value')).filter(Boolean);
-    expect(values).toEqual(['InProgress', 'ToDo', 'InReview', 'Blocked', 'Resolved']);
-    expect(select).toHaveValue('InProgress');
-    expect(screen.getByRole('option', { name: 'In progress (current)' })).toBeInTheDocument();
+    expect(values).toEqual(['Active', 'ToDo', 'Resolved']);
+    expect(select).toHaveValue('Active');
+    expect(screen.getByRole('option', { name: 'Active (current)' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^save$/i })).toBeDisabled();
-    await user.selectOptions(select, 'InReview');
+    await user.selectOptions(select, 'Resolved');
     await user.type(screen.getByLabelText(/^note/i), 'Ready for review');
     await user.click(screen.getByRole('button', { name: /^save$/i }));
-    await waitFor(() => expect(task3().status).toBe('InReview'));
-    expect(db().history[3].at(-1)).toMatchObject({ newValue: 'InReview', note: 'Ready for review' });
+    await waitFor(() => expect(task3().status).toBe('Resolved'));
+    expect(db().history[3].at(-1)).toMatchObject({ newValue: 'Resolved', note: 'Ready for review' });
     expect(await screen.findByText('Status changed.')).toBeInTheDocument();
   });
 
@@ -203,11 +203,11 @@ describe('US3 — comments', () => {
 describe('US3 — Arabic', () => {
   it('translates workflow names, keeps the key LTR and shows the conflict banner in Arabic', async () => {
     const { user } = renderApp(<TaskDetail taskId={3} />, { role: 'pm', locale: 'ar', url: '/tasks/3' });
-    expect((await screen.findAllByText('قيد التنفيذ')).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText('نشطة')).length).toBeGreaterThan(0);
     expect(screen.getByText('WEB-3')).toHaveAttribute('dir', 'ltr');
     await user.click(await screen.findByRole('button', { name: 'تغيير الحالة' }));
     task3().version = 9;
-    await user.selectOptions(screen.getByRole('combobox', { name: 'الحالة الجديدة' }), 'Blocked');
+    await user.selectOptions(screen.getByRole('combobox', { name: 'الحالة الجديدة' }), 'Resolved');
     await user.click(screen.getByRole('button', { name: 'حفظ' }));
     expect(await screen.findByText('عدّل شخص آخر هذا العنصر. حمّل أحدث نسخة ثم حاول مرة أخرى.')).toBeInTheDocument();
   });

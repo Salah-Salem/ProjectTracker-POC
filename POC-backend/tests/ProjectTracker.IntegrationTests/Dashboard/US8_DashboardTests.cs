@@ -56,8 +56,8 @@ public class US8_DashboardTests : IAsyncLifetime
                 tasks[name] = await (await client.PatchAsJsonAsync($"/api/tasks/{tasks[name].Id}/status", new { status, version = tasks[name].Version })
                     .ShouldBe(HttpStatusCode.OK)).ReadAsync<TaskResponse>();
         }
-        await Move("a2", memberClient, WorkTaskStatus.InProgress, WorkTaskStatus.Resolved);
-        await Move("a3", pm1Client, WorkTaskStatus.Blocked);
+        await Move("a2", memberClient, WorkTaskStatus.Active, WorkTaskStatus.Resolved);
+        await Move("a3", pm1Client, WorkTaskStatus.ToDo, WorkTaskStatus.Active);
 
         await memberClient.PostAsJsonAsync($"/api/tasks/{tasks["a1"].Id}/time-logs", new { workDate = today, durationMinutes = 45 }).ShouldBe(HttpStatusCode.Created);
         await memberClient.PostAsJsonAsync($"/api/tasks/{tasks["a2"].Id}/time-logs", new { workDate = today.AddDays(-1), durationMinutes = 15 }).ShouldBe(HttpStatusCode.Created);
@@ -87,8 +87,8 @@ public class US8_DashboardTests : IAsyncLifetime
         Assert.Equal(new ProjectCounts(Total: 2, New: 1, Active: 1, Resolved: 0, Closed: 0), s.Projects);
         Assert.Equal(6, s.Tasks.Total);
         Assert.Equal(4, s.Tasks.New);       // a1, a4, b1, b2
-        Assert.Equal(1, s.Tasks.Blocked);
-        Assert.Equal(1, s.Tasks.Active);    // a3 (Blocked counts as Active)
+        Assert.Equal(0, s.Tasks.ToDo);
+        Assert.Equal(1, s.Tasks.Active);    // a3
         Assert.Equal(1, s.Tasks.Resolved);
         Assert.Equal(0, s.Tasks.Closed);
         Assert.Equal(2, s.Tasks.Overdue);   // a1, b2
@@ -180,11 +180,12 @@ public class US8_DashboardTests : IAsyncLifetime
 
     // Scenario 4 and 6
     [Fact]
-    public async Task Charts_MatchManualCounts_WithStatusGrouping()
+    public async Task Charts_MatchManualCounts_OneBarPerStatus()
     {
         var byStatus = await ChartAsync(_w.Admin, "tasks-by-status");
-        Assert.Equal(["New", "Active", "Resolved", "Closed", "Blocked"], byStatus.Labels);
-        Assert.Equal([4, 1, 1, 0, 1], byStatus.Series[0].Values);
+        // One bar per status, in workflow order, with the same values as everywhere else in the API.
+        Assert.Equal(["New", "ToDo", "Active", "Resolved", "Closed"], byStatus.Labels);
+        Assert.Equal([4, 0, 1, 1, 0], byStatus.Series[0].Values);
 
         var byPriority = await ChartAsync(_w.Admin, "tasks-by-priority");
         Assert.Equal(["Low", "Medium", "High", "Critical"], byPriority.Labels);
@@ -212,7 +213,7 @@ public class US8_DashboardTests : IAsyncLifetime
         Assert.Equal(4, (await SummaryAsync(a, $"projectId={_w.P1.Id}")).Tasks.Total);
         Assert.Equal(2, (await SummaryAsync(a, $"teamId={_w.Team.Id}")).Tasks.Total);
         Assert.Equal(2, (await SummaryAsync(a, $"assigneeId={_w.Member.Id}")).Tasks.Total);
-        Assert.Equal(1, (await SummaryAsync(a, "status=Blocked")).Tasks.Total);
+        Assert.Equal(1, (await SummaryAsync(a, "status=Active")).Tasks.Total);
         Assert.Equal(3, (await SummaryAsync(a, "priority=High")).Tasks.Total);
         Assert.Equal(1, (await SummaryAsync(a, $"priority=High&projectId={_w.P1.Id}")).Tasks.Total);
 

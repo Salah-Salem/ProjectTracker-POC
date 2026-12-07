@@ -4,12 +4,14 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { MdChevronRight } from 'react-icons/md';
-import type { ChartData, DashboardSummary, TaskStatus } from 'lib/api/types';
+import type { ChartData, DashboardSummary, ProjectStatus, TaskStatus } from 'lib/api/types';
 import { addDays, utcToday } from 'lib/dates';
 import { useUrlState } from 'lib/url-state';
 import { useFormat } from 'lib/use-format';
-import { TASK_STATUSES } from 'lib/workflow';
+import { TASK_STATUSES, isOpenTaskStatus } from 'lib/workflow';
+import { PROJECT_STATUS_LOOK, TASK_STATUS_LOOK } from 'lib/status-theme';
 import { Card, EmptyState, PriorityBadge, QueryState, Skeleton, StatusBadge } from 'components/ui';
+import { StatusDistribution } from 'components/ui/StatusDistribution';
 import { BarChart } from 'components/charts/BarChart';
 import { LineChart } from 'components/charts/LineChart';
 import { ChartCard } from 'components/charts/ChartCard';
@@ -18,7 +20,7 @@ import { DashboardFilters } from './DashboardFilters';
 import { readDashboardFilters } from './url-filters';
 
 const DEFAULT_RANGE_DAYS = 30; // the service's default: the last 30 days up to today
-const OPEN: TaskStatus[] = TASK_STATUSES.filter((s) => s !== 'Resolved' && s !== 'Closed');
+const OPEN: TaskStatus[] = TASK_STATUSES.filter(isOpenTaskStatus);
 const PERSONAL_CHARTS: ChartEndpoint[] = ['tasks-by-status', 'tasks-by-priority', 'time-summary'];
 const MANAGER_CHARTS: ChartEndpoint[] = ['projects-by-status', 'tasks-by-status', 'tasks-by-priority', 'workload', 'effort', 'overdue-by-project'];
 const SERIES_KEYS: Record<string, string> = {
@@ -124,7 +126,6 @@ function overdueHref(filters: Filters): string {
 
 function SummaryCards({ data, filters }: { data: DashboardSummary; filters: Filters }) {
   const t = useTranslations('dashboard.cards');
-  const tg = useTranslations('dashboard.groups');
   const tEnums = useTranslations('enums.projectStatus');
   const fmt = useFormat();
   const { projects, tasks } = data;
@@ -143,14 +144,9 @@ function SummaryCards({ data, filters }: { data: DashboardSummary; filters: Filt
         </Stat>
       )}
       <Stat title={t('tasks')} value={fmt.number(tasks.total)} testId="card-tasks">
-        <Breakdown
-          items={[
-            { label: tg('New'), value: tasks.new },
-            { label: tg('Active'), value: tasks.active },
-            { label: tg('Blocked'), value: tasks.blocked, emphasis: tasks.blocked > 0 },
-            { label: tg('Resolved'), value: tasks.resolved },
-            { label: tg('Closed'), value: tasks.closed },
-          ]}
+        <StatusDistribution
+          label={t('statusSplit')}
+          counts={{ New: tasks.new, ToDo: tasks.toDo, Active: tasks.active, Resolved: tasks.resolved, Closed: tasks.closed }}
         />
       </Stat>
       <Stat title={t('overdue')} value={fmt.number(tasks.overdue)} href={overdueHref(filters)} testId="card-overdue">
@@ -227,14 +223,19 @@ function Charts({ filters, charts }: { filters: Filters; charts: ChartEndpoint[]
   const title = (k: string) => t(`charts.${k}.title`);
   const desc = (k: string) => t(`charts.${k}.description`);
 
-  // Enum labels go through `enums.*` / `dashboard.groups.*`; names and project keys stay as sent.
+  // Enum labels go through `enums.*`; names and project keys stay as sent.
   const labelFor: Partial<Record<ChartEndpoint, (l: string) => string>> = {
     'projects-by-status': (l) => tEnums(`projectStatus.${l}`),
-    'tasks-by-status': (l) => t(`groups.${l}`),
+    'tasks-by-status': (l) => tEnums(`taskStatus.${l}`),
     'tasks-by-priority': (l) => tEnums(`priority.${l}`),
     'time-summary': day,
   };
   const isTime = (k: ChartEndpoint) => k === 'effort' || k === 'time-summary';
+  // Status charts paint each bar in that status's own colour, the same one its badge uses on every page.
+  const colorFor: Partial<Record<ChartEndpoint, (l: string, mode: 'light' | 'dark') => string | undefined>> = {
+    'tasks-by-status': (l, mode) => TASK_STATUS_LOOK[l as TaskStatus]?.color[mode],
+    'projects-by-status': (l, mode) => PROJECT_STATUS_LOOK[l as ProjectStatus]?.color[mode],
+  };
 
   function renderChart(key: ChartEndpoint, data: ChartData) {
     const props = {
@@ -245,9 +246,11 @@ function Charts({ filters, charts }: { filters: Filters; charts: ChartEndpoint[]
       formatLabel: labelFor[key],
       formatValue: isTime(key) ? minutes : count,
       formatTick: isTime(key) ? hoursTick : undefined,
+      categoryTitle: t(`charts.${key}.categoryAxis`),
+      valueTitle: t(`charts.${key}.valueAxis`),
     };
     if (key === 'time-summary') return <LineChart {...props} />;
-    return <BarChart {...props} horizontal={key === 'workload'} />;
+    return <BarChart {...props} horizontal={key === 'workload'} colorFor={colorFor[key]} />;
   }
 
   return (

@@ -69,7 +69,7 @@ function project(id: number, key: string, name: string, over: Partial<ProjectDet
     createdAt: '2026-11-01T00:00:00Z',
     updatedAt: '2026-11-01T00:00:00Z',
     version: 1,
-    taskCounts: { new: 2, active: 4, blocked: 1, resolved: 1, closed: 1, overdue: 1 },
+    taskCounts: { new: 2, toDo: 2, active: 4, resolved: 1, closed: 1, overdue: 1 },
     memberCount: 4,
     teamCount: 1,
     estimatedMinutes: 600,
@@ -78,7 +78,9 @@ function project(id: number, key: string, name: string, over: Partial<ProjectDet
   };
 }
 
-const STATUSES: TaskStatus[] = ['New', 'ToDo', 'InProgress', 'InReview', 'Blocked', 'Resolved', 'Closed', 'Reopened'];
+// WEB-1..8 keep their ids; the old In progress / In review / Blocked / Reopened tasks are Active now, as after the
+// UnifyTaskStatuses migration.
+const STATUSES: TaskStatus[] = ['New', 'ToDo', 'Active', 'Active', 'Active', 'Resolved', 'Closed', 'Active'];
 
 function task(id: number, projectId: number, key: string, status: TaskStatus, over: Partial<Task> = {}): Task {
   return {
@@ -130,7 +132,7 @@ function build() {
   ];
   const history: Record<number, HistoryEntry[]> = {
     3: [
-      { kind: 'Status', oldValue: 'New', newValue: 'InProgress', note: null, changedBy: people.member, changedAt: '2026-11-11T09:00:00Z' },
+      { kind: 'Status', oldValue: 'New', newValue: 'Active', note: null, changedBy: people.member, changedAt: '2026-11-11T09:00:00Z' },
       { kind: 'Assignment', oldValue: null, newValue: people.member.displayName, note: null, changedBy: people.pm, changedAt: '2026-11-10T09:00:00Z' },
     ],
   };
@@ -147,14 +149,14 @@ function build() {
   const summary: DashboardSummary = {
     scope: 'System',
     projects: { total: 2, new: 0, active: 2, resolved: 0, closed: 0 },
-    tasks: { total: 11, new: 4, active: 5, blocked: 1, resolved: 1, closed: 1, overdue: 1, assignedToMe: 3 },
+    tasks: { total: 11, new: 3, toDo: 2, active: 4, resolved: 1, closed: 1, overdue: 1, assignedToMe: 3 },
     upcomingDeadlines: [],
     loggedMinutesInRange: 150,
   };
   const chart = (labels: string[], name: string, values: number[]): ChartData => ({ labels, series: [{ name, values }] });
   const charts: Record<string, ChartData> = {
     'projects-by-status': chart(['New', 'Active', 'OnHold', 'Resolved', 'Closed'], 'Projects', [0, 2, 0, 0, 0]),
-    'tasks-by-status': chart(['New', 'Active', 'Resolved', 'Closed', 'Blocked'], 'Tasks', [4, 5, 1, 1, 1]),
+    'tasks-by-status': chart(['New', 'ToDo', 'Active', 'Resolved', 'Closed'], 'Tasks', [3, 2, 4, 1, 1]),
     'tasks-by-priority': chart(['Low', 'Medium', 'High', 'Critical'], 'Tasks', [0, 11, 0, 0]),
     workload: chart([people.member.displayName, people.tl.displayName], 'Open tasks', [7, 0]),
     effort: { labels: ['WEB', 'OPS'], series: [{ name: 'Estimated', values: [600, 0] }, { name: 'Logged', values: [150, 0] }] },

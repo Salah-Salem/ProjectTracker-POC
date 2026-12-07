@@ -55,9 +55,9 @@ public sealed class DashboardService(IAppDbContext db, AccessService access)
                 Closed: projectsByStatus.GetValueOrDefault(ProjectStatus.Closed)),
             new TaskCountsCard(
                 Total: tasksByStatus.Values.Sum(),
-                New: Tasks(StatusGroups.NewStatuses),
-                Active: Tasks(StatusGroups.ActiveStatuses),
-                Blocked: Tasks(WorkTaskStatus.Blocked),
+                New: Tasks(WorkTaskStatus.New),
+                ToDo: Tasks(WorkTaskStatus.ToDo),
+                Active: Tasks(WorkTaskStatus.Active),
                 Resolved: Tasks(WorkTaskStatus.Resolved),
                 Closed: Tasks(WorkTaskStatus.Closed),
                 Overdue: overdue,
@@ -78,15 +78,8 @@ public sealed class DashboardService(IAppDbContext db, AccessService access)
     {
         if (Build(query) is not { } s) return RangeError();
         var counts = await s.Tasks.GroupBy(t => t.Status).Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.Count, ct);
-        double Sum(IEnumerable<WorkTaskStatus> statuses) => statuses.Sum(st => counts.GetValueOrDefault(st));
-        return ChartData.Single("Tasks",
-        [
-            (nameof(StatusGroup.New), Sum(StatusGroups.NewStatuses)),
-            (nameof(StatusGroup.Active), Sum(StatusGroups.ActiveStatuses)),
-            (nameof(StatusGroup.Resolved), Sum([WorkTaskStatus.Resolved])),
-            (nameof(StatusGroup.Closed), Sum([WorkTaskStatus.Closed])),
-            (nameof(WorkTaskStatus.Blocked), Sum([WorkTaskStatus.Blocked])),
-        ]);
+        // One bar per status, in workflow order, labelled with the status value the rest of the API uses.
+        return ChartData.Single("Tasks", TaskWorkflow.Ordered.Select(st => (st.ToString(), (double)counts.GetValueOrDefault(st))));
     }
 
     public async Task<Result<ChartData>> TasksByPriorityAsync(DashboardQuery query, CancellationToken ct)

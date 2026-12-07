@@ -2,25 +2,28 @@ using static ProjectTracker.Domain.Enums.WorkTaskStatus;
 
 namespace ProjectTracker.Domain.Specifications;
 
-/// <summary>Task status transitions (data-model.md, FR-021).</summary>
+/// <summary>
+/// Task status transitions (data-model.md, FR-021): New → To do / Active; To do → Active; Active → To do / Resolved;
+/// Resolved → Closed / Active (reopen); Closed → Active (reopen). An Admin or the PM may also force Closed.
+/// </summary>
 public static class TaskWorkflow
 {
     public const string OverrideNote = "override";
 
+    /// <summary>The statuses in workflow order, as every list, count and chart shows them.</summary>
+    public static readonly WorkTaskStatus[] Ordered = [New, ToDo, Active, Resolved, Closed];
+
     private static readonly Dictionary<WorkTaskStatus, WorkTaskStatus[]> Allowed = new()
     {
-        [New] = [ToDo, InProgress, Blocked],
-        [ToDo] = [InProgress, Blocked],
-        [InProgress] = [ToDo, InReview, Blocked, Resolved],
-        [InReview] = [InProgress, Blocked, Resolved],
-        [Blocked] = [ToDo, InProgress],
-        [Resolved] = [Closed, Reopened],
-        [Closed] = [Reopened],
-        [Reopened] = [ToDo, InProgress, Blocked, Resolved],
+        [New] = [ToDo, Active],
+        [ToDo] = [Active],
+        [Active] = [ToDo, Resolved],
+        [Resolved] = [Closed, Active],
+        [Closed] = [Active],
     };
 
     /// <summary>"Open" statuses: everything except Resolved and Closed.</summary>
-    public static readonly WorkTaskStatus[] OpenStatuses = [New, ToDo, InProgress, InReview, Blocked, Reopened];
+    public static readonly WorkTaskStatus[] OpenStatuses = [New, ToDo, Active];
 
     public static bool IsOpen(WorkTaskStatus status) => status is not (Resolved or Closed);
 
@@ -40,11 +43,12 @@ public static class TaskWorkflow
     /// <summary>True when the transition needs the override (not in the table).</summary>
     public static bool IsOverride(WorkTaskStatus from, WorkTaskStatus to) => !Allowed[from].Contains(to);
 
-    /// <summary>Sets the status and maintains ResolvedAt.</summary>
+    /// <summary>Sets the status and maintains ResolvedAt: set on Resolved, cleared when a task is reopened (back to an open status).</summary>
     public static void Apply(WorkTask task, WorkTaskStatus to, DateTime now)
     {
+        var reopening = !IsOpen(task.Status) && IsOpen(to);
         task.Status = to;
         if (to == Resolved) task.ResolvedAt = now;
-        else if (to == Reopened) task.ResolvedAt = null;
+        else if (reopening) task.ResolvedAt = null;
     }
 }

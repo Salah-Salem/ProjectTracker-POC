@@ -22,9 +22,9 @@ public sealed partial class ProjectService
         var estimated = await tasks.SumAsync(t => t.EstimatedMinutes ?? 0, ct);
 
         var counts = new TaskCounts(
-            New: Count(StatusGroups.NewStatuses),
-            Active: Count(StatusGroups.ActiveStatuses),
-            Blocked: Count(WorkTaskStatus.Blocked),
+            New: Count(WorkTaskStatus.New),
+            ToDo: Count(WorkTaskStatus.ToDo),
+            Active: Count(WorkTaskStatus.Active),
             Resolved: Count(WorkTaskStatus.Resolved),
             Closed: Count(WorkTaskStatus.Closed),
             Overdue: overdue);

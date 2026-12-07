@@ -22,7 +22,7 @@ const teams: TeamLike[] = [
 const task = (over: Partial<TaskLike> = {}): TaskLike => ({
   teamId: 1,
   assignee: { id: 'mem' },
-  status: 'InProgress',
+  status: 'Active',
   allowSelfAssignment: false,
   ...over,
 });
@@ -119,11 +119,9 @@ describe('task capabilities', () => {
   });
 
   it('allowedTaskTargets: workflow table, plus override-Closed for Admin and PM only', () => {
-    const t = task({ status: 'InProgress' });
+    const t = task({ status: 'Active' });
     expect(can.allowedTaskTargets(member, project(), teams, t)).toEqual([
       { status: 'ToDo', override: false },
-      { status: 'InReview', override: false },
-      { status: 'Blocked', override: false },
       { status: 'Resolved', override: false },
     ]);
     expect(can.allowedTaskTargets(pm, project(), teams, t)).toContainEqual({ status: 'Closed', override: true });
@@ -132,10 +130,10 @@ describe('task capabilities', () => {
     // Resolved → Closed is a normal transition, no override needed.
     expect(can.allowedTaskTargets(pm, project(), teams, task({ status: 'Resolved' }))).toEqual([
       { status: 'Closed', override: false },
-      { status: 'Reopened', override: false },
+      { status: 'Active', override: false },
     ]);
     // Already closed: no duplicate override entry.
-    expect(can.allowedTaskTargets(pm, project(), teams, task({ status: 'Closed' }))).toEqual([{ status: 'Reopened', override: false }]);
+    expect(can.allowedTaskTargets(pm, project(), teams, task({ status: 'Closed' }))).toEqual([{ status: 'Active', override: false }]);
     expect(can.allowedTaskTargets(member, project(), teams, task({ assignee: { id: 'x' } }))).toEqual([]);
   });
 

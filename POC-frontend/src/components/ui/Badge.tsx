@@ -1,8 +1,10 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
+import { Tag } from 'primereact/tag';
 import type { Priority, ProjectStatus, TaskStatus } from 'lib/api/types';
 import { cx } from 'lib/cx';
+import { PROJECT_STATUS_LOOK, TASK_STATUS_LOOK, statusColor } from 'lib/status-theme';
 
 export type Tone = 'gray' | 'blue' | 'amber' | 'red' | 'green' | 'purple';
 const TONES: Record<Tone, string> = {
@@ -23,30 +25,29 @@ export function Badge({ tone = 'gray', children, className }: { tone?: Tone; chi
   );
 }
 
-const TASK_TONES: Record<TaskStatus, Tone> = {
-  New: 'gray',
-  ToDo: 'gray',
-  InProgress: 'blue',
-  InReview: 'purple',
-  Blocked: 'red',
-  Resolved: 'green',
-  Closed: 'gray',
-  Reopened: 'amber',
-};
-const PROJECT_TONES: Record<ProjectStatus, Tone> = {
-  New: 'gray',
-  Active: 'blue',
-  OnHold: 'amber',
-  Resolved: 'green',
-  Closed: 'gray',
-  Archived: 'gray',
-};
 const PRIORITY_TONES: Record<Priority, Tone> = { Low: 'gray', Medium: 'blue', High: 'amber', Critical: 'red' };
 
+/**
+ * A status, the same on every page: PrimeReact's Tag (unstyled) with the status icon in its colour, a tint of that
+ * colour behind, and the translated name in the normal text ink (text never wears the status colour, so it stays
+ * readable in both themes). The look comes from lib/status-theme.
+ */
 export function StatusBadge(props: { kind: 'task'; status: TaskStatus } | { kind: 'project'; status: ProjectStatus }) {
   const t = useTranslations('enums');
-  if (props.kind === 'task') return <Badge tone={TASK_TONES[props.status]}>{t(`taskStatus.${props.status}`)}</Badge>;
-  return <Badge tone={PROJECT_TONES[props.status]}>{t(`projectStatus.${props.status}`)}</Badge>;
+  const { kind, status } = props;
+  const { icon: Icon } = kind === 'task' ? TASK_STATUS_LOOK[props.status] : PROJECT_STATUS_LOOK[props.status];
+  const label = kind === 'task' ? t(`taskStatus.${props.status}`) : t(`projectStatus.${props.status}`);
+  const color = statusColor(kind, status);
+  return (
+    <Tag
+      unstyled
+      value={label}
+      data-status={status}
+      icon={<Icon aria-hidden="true" className="h-3.5 w-3.5 shrink-0" style={{ color }} />}
+      className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-medium text-navy-700 dark:text-white"
+      style={{ backgroundColor: `color-mix(in srgb, ${color} 14%, transparent)`, borderColor: `color-mix(in srgb, ${color} 45%, transparent)` }}
+    />
+  );
 }
 
 export function PriorityBadge({ priority }: { priority: Priority }) {

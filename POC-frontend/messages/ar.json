@@ -198,13 +198,9 @@
       "noMembers": "لا يوجد أعضاء في هذا المشروع بعد.",
       "archivedBanner": "هذا المشروع مؤرشف. لا يمكن تعديله.",
       "counts": {
-        "new": "جديدة",
-        "active": "نشطة",
-        "blocked": "متوقفة",
-        "resolved": "منجزة",
-        "closed": "مغلقة",
         "overdue": "متأخرة"
-      }
+      },
+      "statusSplit": "المهام حسب الحالة"
     },
     "status": {
       "change": "تغيير الحالة",
@@ -473,14 +469,8 @@
       "overdue": "متأخرة",
       "overdueHint": "مهام مفتوحة تجاوزت تاريخ الاستحقاق",
       "assignedToMe": "المسندة إليّ",
-      "assignedHint": "مهامك المفتوحة"
-    },
-    "groups": {
-      "New": "جديدة",
-      "Active": "نشطة",
-      "Blocked": "متوقفة",
-      "Resolved": "منجزة",
-      "Closed": "مغلقة"
+      "assignedHint": "مهامك المفتوحة",
+      "statusSplit": "المهام حسب الحالة"
     },
     "personal": {
       "logged": "الوقت الذي سجّلته في هذه الفترة",
@@ -499,31 +489,45 @@
     "charts": {
       "projects-by-status": {
         "title": "المشاريع حسب الحالة",
-        "description": "عدد المشاريع في كل حالة."
+        "description": "عدد المشاريع في كل حالة.",
+        "categoryAxis": "حالة المشروع",
+        "valueAxis": "عدد المشاريع"
       },
       "tasks-by-status": {
         "title": "المهام حسب الحالة",
-        "description": "المهام في كل مجموعة حالات، مع عرض المتوقفة بشكل منفصل."
+        "description": "عدد المهام في كل حالة، بترتيب سير العمل.",
+        "categoryAxis": "حالة المهمة",
+        "valueAxis": "عدد المهام"
       },
       "tasks-by-priority": {
         "title": "المهام حسب الأولوية",
-        "description": "عدد المهام لكل أولوية."
+        "description": "عدد المهام لكل أولوية.",
+        "categoryAxis": "الأولوية",
+        "valueAxis": "عدد المهام"
       },
       "workload": {
         "title": "عبء العمل",
-        "description": "المهام المفتوحة المسندة إلى كل شخص."
+        "description": "المهام المفتوحة المسندة إلى كل شخص.",
+        "categoryAxis": "المسند إليه",
+        "valueAxis": "المهام المفتوحة"
       },
       "effort": {
         "title": "الجهد المقدّر مقابل المسجّل",
-        "description": "الوقت المقدّر والمسجّل لكل مشروع."
+        "description": "الوقت المقدّر والمسجّل لكل مشروع.",
+        "categoryAxis": "المشروع",
+        "valueAxis": "الوقت (ساعات)"
       },
       "overdue-by-project": {
         "title": "المتأخرة حسب المشروع",
-        "description": "المهام المفتوحة المتأخرة في كل مشروع."
+        "description": "المهام المفتوحة المتأخرة في كل مشروع.",
+        "categoryAxis": "المشروع",
+        "valueAxis": "المهام المتأخرة"
       },
       "time-summary": {
         "title": "وقتي المسجّل",
-        "description": "الوقت الذي سجّلته في كل يوم من الفترة."
+        "description": "الوقت الذي سجّلته في كل يوم من الفترة.",
+        "categoryAxis": "اليوم",
+        "valueAxis": "الوقت المسجّل (ساعات)"
       }
     },
     "chart": {
@@ -634,12 +638,9 @@
     "taskStatus": {
       "New": "جديدة",
       "ToDo": "للتنفيذ",
-      "InProgress": "قيد التنفيذ",
-      "InReview": "قيد المراجعة",
-      "Blocked": "متوقفة",
+      "Active": "نشطة",
       "Resolved": "منجزة",
-      "Closed": "مغلقة",
-      "Reopened": "أُعيد فتحها"
+      "Closed": "مغلقة"
     },
     "priority": {
       "Low": "منخفضة",

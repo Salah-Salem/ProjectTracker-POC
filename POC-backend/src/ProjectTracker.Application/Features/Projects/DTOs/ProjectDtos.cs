@@ -57,7 +57,8 @@ public record ProjectResponse(
         UserSummary.From(p.ProjectManager), p.IsArchived, p.CreatedAt, p.UpdatedAt, p.Version);
 }
 
-public record TaskCounts(int New, int Active, int Blocked, int Resolved, int Closed, int Overdue)
+/// <summary>Task counts per status (workflow order), plus overdue.</summary>
+public record TaskCounts(int New, int ToDo, int Active, int Resolved, int Closed, int Overdue)
 {
     public static readonly TaskCounts Empty = new(0, 0, 0, 0, 0, 0);
 }

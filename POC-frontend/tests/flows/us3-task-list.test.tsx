@@ -27,12 +27,14 @@ describe('US3 — project task list', () => {
     const { user } = renderApp(<ProjectDetail projectId={1} />, { url: '/projects/1?tab=tasks' });
     await screen.findByText('Late task');
     const status = screen.getByRole('group', { name: /status/i });
-    await user.click(within(status).getByRole('checkbox', { name: 'Blocked' }));
-    await waitFor(() => expect(nav.url()).toBe('/projects/1?tab=tasks&status=Blocked'));
-    await waitFor(() => expect(rowKeys()).toEqual(['WEB-5']));
+    // Exactly the five statuses, in workflow order.
+    expect(within(status).getAllByRole('checkbox').map((c) => c.getAttribute('name') ?? (c as HTMLInputElement).labels?.[0]?.textContent)).toEqual(['New', 'To do', 'Active', 'Resolved', 'Closed']);
+    await user.click(within(status).getByRole('checkbox', { name: 'Resolved' }));
+    await waitFor(() => expect(nav.url()).toBe('/projects/1?tab=tasks&status=Resolved'));
+    await waitFor(() => expect(rowKeys()).toEqual(['WEB-6']));
     await user.click(within(status).getByRole('checkbox', { name: 'Closed' }));
-    await waitFor(() => expect(nav.url()).toBe('/projects/1?tab=tasks&status=Blocked&status=Closed'));
-    await waitFor(() => expect(rowKeys()).toEqual(['WEB-5', 'WEB-7']));
+    await waitFor(() => expect(nav.url()).toBe('/projects/1?tab=tasks&status=Resolved&status=Closed'));
+    await waitFor(() => expect(rowKeys()).toEqual(['WEB-6', 'WEB-7']));
   });
 
   it('filters by assignee: unassigned and me', async () => {
@@ -53,7 +55,7 @@ describe('US3 — project task list', () => {
     const status = screen.getByRole('group', { name: /status/i });
     expect(within(status).getByRole('checkbox', { name: 'New' })).toBeChecked();
     expect(within(status).getByRole('checkbox', { name: 'To do' })).toBeChecked();
-    expect(within(status).getByRole('checkbox', { name: 'Blocked' })).not.toBeChecked();
+    expect(within(status).getByRole('checkbox', { name: 'Active' })).not.toBeChecked();
     expect(within(screen.getByRole('group', { name: /priority/i })).getByRole('checkbox', { name: 'Medium' })).toBeChecked();
     expect(screen.getByLabelText(/due from/i)).toHaveValue('2026-12-01');
     expect(screen.getByLabelText(/due to/i)).toHaveValue('2026-12-31');

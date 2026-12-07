@@ -40,7 +40,7 @@ describe('message catalogues', () => {
   it('translate every enum value', () => {
     const e = (en as unknown as { enums: Record<string, Record<string, string>> }).enums;
     expect(Object.keys(e.role).sort()).toEqual(['Admin', 'Member', 'ProjectManager', 'TeamLeader']);
-    expect(Object.keys(e.taskStatus)).toHaveLength(8);
+    expect(Object.keys(e.taskStatus)).toEqual(['New', 'ToDo', 'Active', 'Resolved', 'Closed']);
     expect(Object.keys(e.projectStatus)).toHaveLength(6);
     expect(Object.keys(e.priority)).toHaveLength(4);
   });

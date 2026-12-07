@@ -105,7 +105,7 @@ public class PerformanceTests(PerformanceTests.SeededFactory factory, ITestOutpu
         var member = await factory.LoginAsync(factory.Member.Email!);
 
         Assert.InRange(await TimeAsync(pm, $"/api/projects/{factory.FirstProjectId}/tasks?pageSize=50&sort=-priority&search=Task"), TimeSpan.Zero, ListBudget);
-        Assert.InRange(await TimeAsync(pm, $"/api/projects/{factory.FirstProjectId}/tasks?status=New&status=InProgress&assigneeId=none"), TimeSpan.Zero, ListBudget);
+        Assert.InRange(await TimeAsync(pm, $"/api/projects/{factory.FirstProjectId}/tasks?status=New&status=Active&assigneeId=none"), TimeSpan.Zero, ListBudget);
         Assert.InRange(await TimeAsync(member, "/api/tasks/mine?pageSize=100"), TimeSpan.Zero, ListBudget);
         Assert.InRange(await TimeAsync(member, "/api/notifications?pageSize=50"), TimeSpan.Zero, ListBudget);
         Assert.InRange(await TimeAsync(member, "/api/time-logs?pageSize=100"), TimeSpan.Zero, ListBudget);

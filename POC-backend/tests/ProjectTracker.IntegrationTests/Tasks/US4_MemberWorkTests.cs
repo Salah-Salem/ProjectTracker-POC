@@ -47,7 +47,7 @@ public class US4_MemberWorkTests(TrackerFactory factory) : IClassFixture<Tracker
         Assert.Equal("SelfAssigned", history.Last().Note);
 
         // Scenario 4: the member moves their own task.
-        await memberClient.PatchAsJsonAsync($"/api/tasks/{task.Id}/status", new { status = "InProgress", version = taken.Version }).ShouldBe(HttpStatusCode.OK);
+        await memberClient.PatchAsJsonAsync($"/api/tasks/{task.Id}/status", new { status = "Active", version = taken.Version }).ShouldBe(HttpStatusCode.OK);
     }
 
     // Scenario 2
@@ -73,7 +73,7 @@ public class US4_MemberWorkTests(TrackerFactory factory) : IClassFixture<Tracker
         Assert.Empty(outsiderAvailable.Items);
 
         // Resolved tasks are not available.
-        var t = await (await s.PmClient.PatchAsJsonAsync($"/api/tasks/{open.Id}/status", new { status = "InProgress", version = open.Version })).ReadAsync<TaskResponse>();
+        var t = await (await s.PmClient.PatchAsJsonAsync($"/api/tasks/{open.Id}/status", new { status = "Active", version = open.Version })).ReadAsync<TaskResponse>();
         await s.PmClient.PatchAsJsonAsync($"/api/tasks/{open.Id}/status", new { status = "Resolved", version = t.Version }).ShouldBe(HttpStatusCode.OK);
         await memberClient.PostAsync($"/api/tasks/{open.Id}/self-assign", null).ShouldBe(HttpStatusCode.Conflict);
         _ = member;

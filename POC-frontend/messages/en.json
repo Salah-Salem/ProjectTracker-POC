@@ -198,13 +198,9 @@
       "noMembers": "This project has no members yet.",
       "archivedBanner": "This project is archived. It is read-only.",
       "counts": {
-        "new": "New",
-        "active": "Active",
-        "blocked": "Blocked",
-        "resolved": "Resolved",
-        "closed": "Closed",
         "overdue": "Overdue"
-      }
+      },
+      "statusSplit": "Tasks by status"
     },
     "status": {
       "change": "Change status",
@@ -473,14 +469,8 @@
       "overdue": "Overdue",
       "overdueHint": "Open tasks past their due date",
       "assignedToMe": "Assigned to me",
-      "assignedHint": "Your open tasks"
-    },
-    "groups": {
-      "New": "New",
-      "Active": "Active",
-      "Blocked": "Blocked",
-      "Resolved": "Resolved",
-      "Closed": "Closed"
+      "assignedHint": "Your open tasks",
+      "statusSplit": "Tasks by status"
     },
     "personal": {
       "logged": "Time I logged in this range",
@@ -499,31 +489,45 @@
     "charts": {
       "projects-by-status": {
         "title": "Projects by status",
-        "description": "How many projects are in each status."
+        "description": "How many projects are in each status.",
+        "categoryAxis": "Project status",
+        "valueAxis": "Number of projects"
       },
       "tasks-by-status": {
         "title": "Tasks by status",
-        "description": "Tasks in each status group, with Blocked shown on its own."
+        "description": "How many tasks are in each status, in workflow order.",
+        "categoryAxis": "Task status",
+        "valueAxis": "Number of tasks"
       },
       "tasks-by-priority": {
         "title": "Tasks by priority",
-        "description": "How many tasks have each priority."
+        "description": "How many tasks have each priority.",
+        "categoryAxis": "Priority",
+        "valueAxis": "Number of tasks"
       },
       "workload": {
         "title": "Workload",
-        "description": "Open tasks assigned to each person."
+        "description": "Open tasks assigned to each person.",
+        "categoryAxis": "Assignee",
+        "valueAxis": "Open tasks"
       },
       "effort": {
         "title": "Estimated vs. logged effort",
-        "description": "Estimated and logged time per project."
+        "description": "Estimated and logged time per project.",
+        "categoryAxis": "Project",
+        "valueAxis": "Time (hours)"
       },
       "overdue-by-project": {
         "title": "Overdue by project",
-        "description": "Open tasks past their due date in each project."
+        "description": "Open tasks past their due date in each project.",
+        "categoryAxis": "Project",
+        "valueAxis": "Overdue tasks"
       },
       "time-summary": {
         "title": "My logged time",
-        "description": "Time you logged on each day of the range."
+        "description": "Time you logged on each day of the range.",
+        "categoryAxis": "Day",
+        "valueAxis": "Time logged (hours)"
       }
     },
     "chart": {
@@ -634,12 +638,9 @@
     "taskStatus": {
       "New": "New",
       "ToDo": "To do",
-      "InProgress": "In progress",
-      "InReview": "In review",
-      "Blocked": "Blocked",
+      "Active": "Active",
       "Resolved": "Resolved",
-      "Closed": "Closed",
-      "Reopened": "Reopened"
+      "Closed": "Closed"
     },
     "priority": {
       "Low": "Low",

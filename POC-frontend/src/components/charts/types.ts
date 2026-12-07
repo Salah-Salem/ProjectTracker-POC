@@ -13,4 +13,7 @@ export type ChartProps = {
   formatValue?: (value: number) => string;
   /** Formats an axis tick (defaults to `formatValue`). */
   formatTick?: (value: number) => string;
+  /** Axis titles, so the reader knows what each axis measures (e.g. "Status" / "Number of tasks"). */
+  categoryTitle?: string;
+  valueTitle?: string;
 };

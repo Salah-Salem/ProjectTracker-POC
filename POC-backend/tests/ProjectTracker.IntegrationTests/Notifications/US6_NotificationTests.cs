@@ -180,7 +180,7 @@ public class US6_NotificationTests(TrackerFactory factory) : IClassFixture<Track
         var overdue = await CreateTaskAsync(s.PmClient, s.Project.Id, new { title = "Late", assigneeId = member.Id, dueDate = today.AddDays(-2) });
         var later = await CreateTaskAsync(s.PmClient, s.Project.Id, new { title = "Later", assigneeId = member.Id, dueDate = today.AddDays(10) });
         var done = await CreateTaskAsync(s.PmClient, s.Project.Id, new { title = "Done", assigneeId = member.Id, dueDate = today.AddDays(-1) });
-        done = await (await s.PmClient.PatchAsJsonAsync($"/api/tasks/{done.Id}/status", new { status = "InProgress", version = done.Version })).ReadAsync<TaskResponse>();
+        done = await (await s.PmClient.PatchAsJsonAsync($"/api/tasks/{done.Id}/status", new { status = "Active", version = done.Version })).ReadAsync<TaskResponse>();
         await s.PmClient.PatchAsJsonAsync($"/api/tasks/{done.Id}/status", new { status = "Resolved", version = done.Version }).ShouldBe(HttpStatusCode.OK);
 
         var job = factory.Services.GetRequiredService<DueDateReminderJob>();

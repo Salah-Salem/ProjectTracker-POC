@@ -7,14 +7,11 @@ public class TaskWorkflowTests
 {
     public static TheoryData<WorkTaskStatus, WorkTaskStatus> Allowed => new()
     {
-        { New, ToDo }, { New, InProgress }, { New, Blocked },
-        { ToDo, InProgress }, { ToDo, Blocked },
-        { InProgress, ToDo }, { InProgress, InReview }, { InProgress, Blocked }, { InProgress, Resolved },
-        { InReview, InProgress }, { InReview, Blocked }, { InReview, Resolved },
-        { Blocked, ToDo }, { Blocked, InProgress },
-        { Resolved, Closed }, { Resolved, Reopened },
-        { Closed, Reopened },
-        { Reopened, ToDo }, { Reopened, InProgress }, { Reopened, Blocked }, { Reopened, Resolved },
+        { New, ToDo }, { New, Active },
+        { ToDo, Active },
+        { Active, ToDo }, { Active, Resolved },
+        { Resolved, Closed }, { Resolved, Active },   // reopen
+        { Closed, Active },                           // reopen
     };
 
     [Theory]
@@ -37,40 +34,50 @@ public class TaskWorkflowTests
 
     [Theory]
     [InlineData(New)]
-    [InlineData(InProgress)]
-    [InlineData(Blocked)]
-    [InlineData(Reopened)]
+    [InlineData(ToDo)]
+    [InlineData(Active)]
     public void Override_AllowsClosedFromAnyStatus_ForAdminOrPm(WorkTaskStatus from) =>
         Assert.Null(TaskWorkflow.Check(from, Closed, canOverride: true, @override: true));
 
     [Fact]
     public void Override_RequestedWithoutRight_IsForbidden() =>
-        Assert.Equal(ErrorKind.Forbidden, TaskWorkflow.Check(InProgress, Closed, canOverride: false, @override: true)?.Kind);
+        Assert.Equal(ErrorKind.Forbidden, TaskWorkflow.Check(Active, Closed, canOverride: false, @override: true)?.Kind);
 
     [Fact]
     public void Override_OnlyAppliesToClosed() =>
         Assert.NotNull(TaskWorkflow.Check(New, Resolved, canOverride: true, @override: true));
 
     [Fact]
-    public void WithoutOverrideFlag_ClosedFromInProgress_IsRefused() =>
-        Assert.Equal(ErrorKind.Conflict, TaskWorkflow.Check(InProgress, Closed, canOverride: true, @override: false)?.Kind);
+    public void WithoutOverrideFlag_ClosedFromActive_IsRefused() =>
+        Assert.Equal(ErrorKind.Conflict, TaskWorkflow.Check(Active, Closed, canOverride: true, @override: false)?.Kind);
 
     [Fact]
-    public void Apply_SetsResolvedAt_AndReopenClearsIt()
+    public void Apply_SetsResolvedAt_AndReopeningToActiveClearsIt()
     {
-        var task = new WorkTask { Key = "WEB-1", Title = "t", ReporterId = "r", Status = InProgress };
+        var task = new WorkTask { Key = "WEB-1", Title = "t", ReporterId = "r", Status = Active };
         var t1 = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
         TaskWorkflow.Apply(task, Resolved, t1);
         Assert.Equal(t1, task.ResolvedAt);
-        TaskWorkflow.Apply(task, Reopened, t1.AddHours(1));
+        TaskWorkflow.Apply(task, Closed, t1.AddHours(1));
+        Assert.Equal(t1, task.ResolvedAt); // closing keeps when it was resolved
+        TaskWorkflow.Apply(task, Active, t1.AddHours(2));
         Assert.Null(task.ResolvedAt);
-        Assert.Equal(Reopened, task.Status);
+        Assert.Equal(Active, task.Status);
+    }
+
+    [Fact]
+    public void Statuses_AreTheFiveInWorkflowOrder_WithStableStoredNumbers()
+    {
+        Assert.Equal([New, ToDo, Active, Resolved, Closed], TaskWorkflow.Ordered);
+        Assert.Equal(Enum.GetValues<WorkTaskStatus>().ToHashSet(), TaskWorkflow.Ordered.ToHashSet());
+        // Stored as numbers: changing these would corrupt existing rows (2 was InProgress; 3, 4, 7 are retired).
+        Assert.Equal([0, 1, 2, 5, 6], TaskWorkflow.Ordered.Select(s => (int)s));
     }
 
     [Fact]
     public void OpenStatuses_AreExactlyThoseInDataModel()
     {
-        Assert.Equal(new HashSet<WorkTaskStatus> { New, ToDo, InProgress, InReview, Blocked, Reopened }, TaskWorkflow.OpenStatuses.ToHashSet());
+        Assert.Equal(new HashSet<WorkTaskStatus> { New, ToDo, Active }, TaskWorkflow.OpenStatuses.ToHashSet());
         Assert.False(TaskWorkflow.IsOpen(Resolved));
         Assert.False(TaskWorkflow.IsOpen(Closed));
     }

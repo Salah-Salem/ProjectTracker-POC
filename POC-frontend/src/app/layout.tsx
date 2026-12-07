@@ -6,6 +6,7 @@ import { dirOf, isLocale } from 'i18n/locale';
 import { Providers } from './providers';
 import 'styles/index.css';
 import Script from 'next/script';
+import { statusCss } from 'lib/status-theme';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('common');
@@ -25,6 +26,8 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   return (
     <html lang={locale} dir={dirOf(locale)} suppressHydrationWarning>
       <head>
+        {/* Status colours as CSS variables (light and dark), from the single status theme. */}
+        <style id="status-colors" dangerouslySetInnerHTML={{ __html: statusCss() }} />
         <Script id="theme-init" strategy="beforeInteractive" dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body suppressHydrationWarning>

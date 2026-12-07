@@ -195,7 +195,7 @@ public class US3_TaskTests(TrackerFactory factory) : IClassFixture<TrackerFactor
         var task = await CreateTaskAsync(s.PmClient, s.Project.Id, new { title = "Flow", assigneeId = member.Id });
         Assert.Equal(member.Id, task.Assignee?.Id);
 
-        task = await SetStatusAsync(memberClient, task, WorkTaskStatus.InProgress);
+        task = await SetStatusAsync(memberClient, task, WorkTaskStatus.Active);
         // Closed without Resolved is refused, even for the assignee; override flag without right is 403.
         await memberClient.PatchAsJsonAsync($"/api/tasks/{task.Id}/status", new { status = "Closed", version = task.Version }).ShouldBe(HttpStatusCode.Conflict);
         await memberClient.PatchAsJsonAsync($"/api/tasks/{task.Id}/status", new { status = "Closed", version = task.Version, @override = true }).ShouldBe(HttpStatusCode.Forbidden);
@@ -203,19 +203,19 @@ public class US3_TaskTests(TrackerFactory factory) : IClassFixture<TrackerFactor
         task = await SetStatusAsync(memberClient, task, WorkTaskStatus.Resolved);
         Assert.NotNull(task.ResolvedAt);
         task = await SetStatusAsync(s.PmClient, task, WorkTaskStatus.Closed);
-        task = await SetStatusAsync(s.PmClient, task, WorkTaskStatus.Reopened);
+        task = await SetStatusAsync(s.PmClient, task, WorkTaskStatus.Active);
         Assert.Null(task.ResolvedAt);
 
         var history = await (await memberClient.GetAsync($"/api/tasks/{task.Id}/history")).ReadAsync<List<HistoryEntryResponse>>();
         var statuses = history.Where(h => h.Kind == "Status").Select(h => h.NewValue).ToList();
-        Assert.Equal(["New", "InProgress", "Resolved", "Closed", "Reopened"], statuses);
+        Assert.Equal(["New", "Active", "Resolved", "Closed", "Active"], statuses);
         var resolved = history.Single(h => h.NewValue == "Resolved");
-        Assert.Equal("InProgress", resolved.OldValue);
+        Assert.Equal("Active", resolved.OldValue);
         Assert.Equal(member.Id, resolved.ChangedBy.Id);
 
-        // Override: PM closes an in-progress task directly.
+        // Override: PM closes an active task directly.
         var other = await CreateTaskAsync(s.PmClient, s.Project.Id, new { title = "Override" });
-        other = await SetStatusAsync(s.PmClient, other, WorkTaskStatus.InProgress);
+        other = await SetStatusAsync(s.PmClient, other, WorkTaskStatus.Active);
         other = await SetStatusAsync(s.PmClient, other, WorkTaskStatus.Closed, @override: true);
         var otherHistory = await (await s.PmClient.GetAsync($"/api/tasks/{other.Id}/history")).ReadAsync<List<HistoryEntryResponse>>();
         Assert.Equal("override", otherHistory.Last().Note);
@@ -240,7 +240,7 @@ public class US3_TaskTests(TrackerFactory factory) : IClassFixture<TrackerFactor
         var a = await CreateTaskAsync(s.PmClient, s.Project.Id, new { title = "Alpha login", priority = "Low", dueDate = today.AddDays(1), teamId = team.Id, assigneeId = member.Id });
         var b = await CreateTaskAsync(s.PmClient, s.Project.Id, new { title = "Beta report", priority = "Critical", dueDate = today.AddDays(10) });
         var c = await CreateTaskAsync(s.PmClient, s.Project.Id, new { title = "Gamma login", priority = "High", dueDate = today.AddDays(5) });
-        c = await SetStatusAsync(s.PmClient, c, WorkTaskStatus.InProgress);
+        c = await SetStatusAsync(s.PmClient, c, WorkTaskStatus.Active);
 
         // Members see all project tasks (FR-024).
         Assert.Equal(3, (await ListAsync(memberClient, s.Project.Id)).TotalCount);
@@ -250,7 +250,7 @@ public class US3_TaskTests(TrackerFactory factory) : IClassFixture<TrackerFactor
         Assert.Equal([a.Id], (await ListAsync(s.PmClient, s.Project.Id, $"assigneeId={member.Id}")).Items.Select(t => t.Id));
         Assert.Equal([b.Id, c.Id], (await ListAsync(s.PmClient, s.Project.Id, "assigneeId=none")).Items.Select(t => t.Id));
         Assert.Equal([a.Id, b.Id], (await ListAsync(s.PmClient, s.Project.Id, "status=New")).Items.Select(t => t.Id));
-        Assert.Equal([a.Id, c.Id], (await ListAsync(s.PmClient, s.Project.Id, "status=New&status=InProgress&priority=Low&priority=High")).Items.Select(t => t.Id));
+        Assert.Equal([a.Id, c.Id], (await ListAsync(s.PmClient, s.Project.Id, "status=New&status=Active&priority=Low&priority=High")).Items.Select(t => t.Id));
         Assert.Equal([a.Id, c.Id], (await ListAsync(s.PmClient, s.Project.Id, $"dueFrom={today:yyyy-MM-dd}&dueTo={today.AddDays(5):yyyy-MM-dd}")).Items.Select(t => t.Id));
         Assert.Equal([a.Id, c.Id], (await ListAsync(s.PmClient, s.Project.Id, "search=LOGIN")).Items.Select(t => t.Id));
         Assert.Equal([b.Id], (await ListAsync(s.PmClient, s.Project.Id, $"search={b.Key.ToLowerInvariant()}")).Items.Select(t => t.Id));
@@ -288,7 +288,7 @@ public class US3_TaskTests(TrackerFactory factory) : IClassFixture<TrackerFactor
         var t1 = await CreateTaskAsync(s1.PmClient, s1.Project.Id, new { title = "one", assigneeId = member.Id });
         await CreateTaskAsync(s2.PmClient, s2.Project.Id, new { title = "two", assigneeId = member.Id });
         await CreateTaskAsync(s2.PmClient, s2.Project.Id, new { title = "not mine" });
-        t1 = await SetStatusAsync(memberClient, t1, WorkTaskStatus.InProgress);
+        t1 = await SetStatusAsync(memberClient, t1, WorkTaskStatus.Active);
         await SetStatusAsync(memberClient, t1, WorkTaskStatus.Resolved);
 
         var mine = await (await memberClient.GetAsync("/api/tasks/mine")).ReadAsync<PagedResult<TaskResponse>>();
@@ -333,14 +333,14 @@ public class US3_TaskTests(TrackerFactory factory) : IClassFixture<TrackerFactor
             .ShouldBe(HttpStatusCode.OK)).ReadAsync<ProjectResponse>();
         var yesterday = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-1);
         await CreateTaskAsync(s.PmClient, s.Project.Id, new { title = "n", estimatedMinutes = 60, dueDate = yesterday });
-        var blocked = await CreateTaskAsync(s.PmClient, s.Project.Id, new { title = "b", estimatedMinutes = 30 });
-        await SetStatusAsync(s.PmClient, blocked, WorkTaskStatus.Blocked);
+        var todo = await CreateTaskAsync(s.PmClient, s.Project.Id, new { title = "b", estimatedMinutes = 30 });
+        await SetStatusAsync(s.PmClient, todo, WorkTaskStatus.ToDo);
         var done = await CreateTaskAsync(s.PmClient, s.Project.Id, new { title = "d" });
-        done = await SetStatusAsync(s.PmClient, done, WorkTaskStatus.InProgress);
+        done = await SetStatusAsync(s.PmClient, done, WorkTaskStatus.Active);
         await SetStatusAsync(s.PmClient, done, WorkTaskStatus.Resolved);
 
         var detail = await (await s.PmClient.GetAsync($"/api/projects/{s.Project.Id}")).ReadAsync<ProjectDetailResponse>();
-        Assert.Equal(new TaskCounts(New: 1, Active: 1, Blocked: 1, Resolved: 1, Closed: 0, Overdue: 1), detail.TaskCounts);
+        Assert.Equal(new TaskCounts(New: 1, ToDo: 1, Active: 0, Resolved: 1, Closed: 0, Overdue: 1), detail.TaskCounts);
         Assert.Equal(90, detail.EstimatedMinutes);
 
         project = project with { Version = detail.Version }; // task creation advanced NextTaskNumber

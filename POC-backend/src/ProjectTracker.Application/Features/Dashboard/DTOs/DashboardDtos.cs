@@ -17,7 +17,8 @@ public record DashboardQuery(
 
 public record ProjectCounts(int Total, int New, int Active, int Resolved, int Closed);
 
-public record TaskCountsCard(int Total, int New, int Active, int Blocked, int Resolved, int Closed, int Overdue, int AssignedToMe);
+/// <summary>Task counts per status (workflow order), plus overdue and the caller's open tasks.</summary>
+public record TaskCountsCard(int Total, int New, int ToDo, int Active, int Resolved, int Closed, int Overdue, int AssignedToMe);
 
 public record DashboardSummaryResponse(
     string Scope,

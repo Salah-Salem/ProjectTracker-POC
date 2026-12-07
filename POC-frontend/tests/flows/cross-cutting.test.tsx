@@ -38,7 +38,7 @@ describe('Cross-cutting — network failure', () => {
     server.use(down('patch', '/tasks/3/status'));
     const { user } = renderApp(<TaskDetail taskId={3} />, { role: 'member', url: '/tasks/3' });
     await user.click(await screen.findByRole('button', { name: /change status/i }));
-    await user.selectOptions(screen.getByRole('combobox', { name: /new status/i }), 'InReview');
+    await user.selectOptions(screen.getByRole('combobox', { name: /new status/i }), 'Resolved');
     await user.click(screen.getByRole('button', { name: /^save$/i }));
     expect(await screen.findByText(NOTHING_SAVED)).toBeInTheDocument();
   });

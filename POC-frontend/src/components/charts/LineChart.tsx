@@ -6,11 +6,11 @@ import { useChartTheme } from './useChartTheme';
 import type { ChartProps } from './types';
 
 /** Change over time: 2px lines, markers only on hover (≥ 8px), a crosshair with a shared tooltip. */
-export function LineChart({ data, title, description, formatLabel = (l) => l, formatSeries = (s) => s, formatValue = String, formatTick }: ChartProps) {
+export function LineChart({ data, title, description, formatLabel = (l) => l, formatSeries = (s) => s, formatValue = String, formatTick, categoryTitle, valueTitle }: ChartProps) {
   const theme = useChartTheme();
   const labels = ordered(data.labels.map(formatLabel), theme.rtl);
   const series = data.series.map((s) => ({ name: formatSeries(s.name), data: ordered(s.values, theme.rtl) }));
-  const base = baseOptions(theme, { labels, seriesCount: series.length, formatValue, formatTick: formatTick ?? formatValue });
+  const base = baseOptions(theme, { labels, seriesCount: series.length, formatValue, formatTick: formatTick ?? formatValue, categoryTitle, valueTitle });
   return (
     <div role="img" aria-label={description ? `${title}. ${description}` : title}>
       <ApexChart

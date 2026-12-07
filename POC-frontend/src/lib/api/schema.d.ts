@@ -2515,7 +2515,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Grouped New/Active/Resolved/Closed plus Blocked */
+        /** Tasks per status, one bar each in workflow order: New, ToDo, Active, Resolved, Closed */
         get: {
             parameters: {
                 query?: {
@@ -2881,7 +2881,7 @@ export interface components {
         /** @enum {string} */
         Priority: "Low" | "Medium" | "High" | "Critical";
         /** @enum {string} */
-        TaskStatus: "New" | "ToDo" | "InProgress" | "InReview" | "Blocked" | "Resolved" | "Closed" | "Reopened";
+        TaskStatus: "New" | "ToDo" | "Active" | "Resolved" | "Closed";
         ProblemDetails: {
             type: string;
             title: string;
@@ -2979,8 +2979,8 @@ export interface components {
         ProjectDetail: components["schemas"]["Project"] & {
             taskCounts?: {
                 new: number;
+                toDo: number;
                 active: number;
-                blocked: number;
                 resolved: number;
                 closed: number;
                 overdue: number;
@@ -3171,8 +3171,8 @@ export interface components {
             tasks: {
                 total: number;
                 new: number;
+                toDo: number;
                 active: number;
-                blocked: number;
                 resolved: number;
                 closed: number;
                 overdue: number;

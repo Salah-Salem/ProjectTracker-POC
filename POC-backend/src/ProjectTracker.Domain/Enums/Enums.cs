@@ -10,7 +10,11 @@ public enum ProjectStatus { New, Active, OnHold, Resolved, Closed, Archived }
 public enum Priority { Low, Medium, High, Critical }
 
 /// <summary>Task status. Named WorkTaskStatus to avoid clashing with System.Threading.Tasks.TaskStatus.</summary>
-public enum WorkTaskStatus { New, ToDo, InProgress, InReview, Blocked, Resolved, Closed, Reopened }
+/// <summary>
+/// Task workflow statuses. Stored as numbers, so each value is pinned: the old InProgress (2) became Active, and the
+/// removed InReview (3), Blocked (4) and Reopened (7) must never be reused (migration UnifyTaskStatuses maps them to Active).
+/// </summary>
+public enum WorkTaskStatus { New = 0, ToDo = 1, Active = 2, Resolved = 5, Closed = 6 }
 
 public enum AssignmentKind { Assigned, Reassigned, Unassigned, SelfAssigned }
 

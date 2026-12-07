@@ -12,6 +12,7 @@ import { useCurrentUser } from 'features/auth/me';
 import { ProjectTasks } from 'features/tasks/ProjectTasks';
 import { ProjectTeams } from 'features/teams/ProjectTeams';
 import { Badge, Card, DataTable, EmptyState, QueryState, StatusBadge, TabPanel, Tabs } from 'components/ui';
+import { StatusDistribution } from 'components/ui/StatusDistribution';
 import { useProject, useProjectMembers, useProjectTeams, useTimeSummary } from './hooks';
 import { ProjectStatusControl } from './ProjectStatusControl';
 import { ArchiveProjectButton } from './ArchiveProjectButton';
@@ -131,14 +132,19 @@ function Overview({ project }: { project: Project }) {
           <div className="h-full rounded-full bg-brand-500" style={{ width: `${pct}%` }} />
         </div>
         {counts && (
-          <dl className="mt-5 grid grid-cols-3 gap-3 text-center">
-            {(['new', 'active', 'blocked', 'resolved', 'closed', 'overdue'] as const).map((k) => (
-              <div key={k} className="rounded-xl bg-lightPrimary p-2 dark:bg-navy-700">
-                <dt className="text-xs text-gray-600 dark:text-gray-400">{t(`detail.counts.${k}`)}</dt>
-                <dd className="text-lg font-bold text-navy-700 dark:text-white">{fmt.number(counts[k])}</dd>
-              </div>
-            ))}
-          </dl>
+          <div className="mt-5 flex flex-col gap-3">
+            <h3 className="text-sm font-medium text-gray-600 dark:text-gray-400">{t('detail.statusSplit')}</h3>
+            <StatusDistribution
+              label={t('detail.statusSplit')}
+              counts={{ New: counts.new, ToDo: counts.toDo, Active: counts.active, Resolved: counts.resolved, Closed: counts.closed }}
+            />
+            <p className="flex items-center justify-between rounded-xl bg-lightPrimary px-3 py-2 text-sm dark:bg-navy-700">
+              <span className="text-gray-600 dark:text-gray-400">{t('detail.counts.overdue')}</span>
+              <span className={counts.overdue > 0 ? 'font-bold tabular-nums text-red-700 dark:text-red-300' : 'font-bold tabular-nums text-navy-700 dark:text-white'}>
+                {fmt.number(counts.overdue)}
+              </span>
+            </p>
+          </div>
         )}
       </Card>
       <Card className="lg:col-span-3">

@@ -6,20 +6,41 @@ import { BFF, db } from '../msw/handlers';
 import { nav, renderApp } from '../render';
 import { Dashboard } from 'features/dashboard/Dashboard';
 
+type Axis = { categories?: string[]; title?: { text?: string }; labels?: { formatter?: (v: number | string) => string } };
+type Recorded = {
+  labels: string[];
+  series: { name: string; data: number[] }[];
+  colors?: string[];
+  titles: { x?: string; y?: string };
+  /** What the axis label formatters print for a category name and for a number. */
+  ticks: { x: { name?: string; number?: string }; y: { name?: string; number?: string } };
+};
+
 // ApexCharts needs a real canvas; the stub records exactly what each chart was given.
 vi.mock('components/charts/Apex', () => ({
-  ApexChart: (props: { type: string; series: { name: string; data: number[] }[]; options: { xaxis?: { categories?: string[] } } }) => (
-    <pre data-testid="apex" data-type={props.type}>
-      {JSON.stringify({ labels: props.options.xaxis?.categories, series: props.series })}
-    </pre>
-  ),
+  ApexChart: (props: { type: string; series: { name: string; data: number[] }[]; options: { colors?: string[]; xaxis?: Axis; yaxis?: Axis } }) => {
+    const { xaxis, yaxis, colors } = props.options;
+    const tick = (a?: Axis) => ({ name: a?.labels?.formatter?.('Mona Member'), number: a?.labels?.formatter?.(3) });
+    const recorded: Recorded = {
+      labels: xaxis?.categories ?? [],
+      series: props.series,
+      colors,
+      titles: { x: xaxis?.title?.text, y: yaxis?.title?.text },
+      ticks: { x: tick(xaxis), y: tick(yaxis) },
+    };
+    return (
+      <pre data-testid="apex" data-type={props.type}>
+        {JSON.stringify(recorded)}
+      </pre>
+    );
+  },
 }));
 
 /** The chart section with this heading, and what its chart received. */
 async function chart(name: string) {
   const section = (await screen.findByRole('heading', { name, level: 2 })).closest('section')!;
   const pre = await within(section as HTMLElement).findByTestId('apex');
-  return { section: section as HTMLElement, data: JSON.parse(pre.textContent!) as { labels: string[]; series: { name: string; data: number[] }[] } };
+  return { section: section as HTMLElement, data: JSON.parse(pre.textContent!) as Recorded };
 }
 
 /** Records the query string of every dashboard request. */
@@ -36,15 +57,23 @@ function recordRequests() {
 afterEach(() => server.events.removeAllListeners());
 
 describe('US7 — dashboard', () => {
-  it('renders the summary values unchanged, with Blocked shown separately', async () => {
+  it('renders the summary values unchanged, with the tasks split across the five statuses', async () => {
     renderApp(<Dashboard />, { url: '/dashboard' });
     expect(await screen.findByTestId('card-tasks')).toHaveTextContent('11');
     expect(screen.getByTestId('card-projects')).toHaveTextContent('2');
     expect(screen.getByTestId('card-overdue')).toHaveTextContent('1');
     expect(screen.getByTestId('card-assigned')).toHaveTextContent('3');
-    const tasks = screen.getByTestId('card-tasks').closest('a, div.flex')!.parentElement!;
-    const blocked = within(tasks).getByText('Blocked').nextElementSibling;
-    expect(blocked).toHaveTextContent('1');
+    // Every status is listed with its count and share (the bar is never read by colour alone).
+    expect(screen.getByTestId('status-count-New')).toHaveTextContent(/New\s*3\s*27%/);
+    expect(screen.getByTestId('status-count-ToDo')).toHaveTextContent(/To do\s*2\s*18%/);
+    expect(screen.getByTestId('status-count-Active')).toHaveTextContent(/Active\s*4\s*36%/);
+    expect(screen.getByTestId('status-count-Resolved')).toHaveTextContent(/Resolved\s*1\s*9%/);
+    expect(screen.getByTestId('status-count-Closed')).toHaveTextContent(/Closed\s*1\s*9%/);
+    // One segment per non-empty status, in workflow order, each in its status colour.
+    const meter = screen.getByRole('meter', { name: 'Tasks by status' });
+    const segments = [...meter.querySelectorAll<HTMLElement>('[data-status]')];
+    expect(segments.map((s) => s.dataset.status)).toEqual(['New', 'ToDo', 'Active', 'Resolved', 'Closed']);
+    expect(segments[2]).toHaveStyle({ backgroundColor: 'var(--status-task-active)' });
     expect(screen.getByText('Showing: All projects')).toBeInTheDocument();
     // Managers get the personal panel too: their own logged time and deadlines.
     expect(screen.getByTestId('card-logged')).toHaveTextContent('2 h 30 m');
@@ -54,18 +83,26 @@ describe('US7 — dashboard', () => {
   it('passes every chart the service labels and series unchanged (enum labels translated)', async () => {
     renderApp(<Dashboard />, { url: '/dashboard' });
     const status = await chart('Tasks by status');
-    expect(status.data.labels).toEqual(['New', 'Active', 'Resolved', 'Closed', 'Blocked']);
-    expect(status.data.series).toEqual([{ name: 'Tasks', data: [4, 5, 1, 1, 1] }]);
+    expect(status.data.labels).toEqual(['New', 'To do', 'Active', 'Resolved', 'Closed']);
+    expect(status.data.series).toEqual([{ name: 'Tasks', data: [3, 2, 4, 1, 1] }]);
+    // Each bar wears its status colour (the same as the badges), and both axes say what they show.
+    expect(status.data.colors).toEqual(['#6a4ce2', '#f47230', '#257de0', '#008a17', '#d6457f']);
+    expect(status.data.titles).toEqual({ x: 'Task status', y: 'Number of tasks' });
 
     const projects = await chart('Projects by status');
     expect(projects.data.labels).toEqual(['New', 'Active', 'On hold', 'Resolved', 'Closed']);
     expect(projects.data.series[0].data).toEqual(db().charts['projects-by-status'].series[0].values);
 
     const effort = await chart('Estimated vs. logged effort');
-    expect(effort.data).toEqual({ labels: ['WEB', 'OPS'], series: [{ name: 'Estimated', data: [600, 0] }, { name: 'Logged', data: [150, 0] }] });
+    expect(effort.data).toMatchObject({ labels: ['WEB', 'OPS'], series: [{ name: 'Estimated', data: [600, 0] }, { name: 'Logged', data: [150, 0] }] });
 
     const workload = await chart('Workload');
     expect(workload.data.labels).toEqual(['Mona Member', 'Tara Leader']);
+    // Horizontal bars: names on the y-axis stay names (they used to print "NaN"), numbers go on the x-axis.
+    expect(workload.data.ticks.y.name).toBe('Mona Member');
+    expect(workload.data.ticks.x.number).toBe('3');
+    expect(workload.data.titles).toEqual({ x: 'Open tasks', y: 'Assignee' });
+    expect(JSON.stringify(workload.data)).not.toContain('NaN');
     expect((await chart('Overdue by project')).data.series).toEqual([{ name: 'Overdue tasks', data: [1, 0] }]);
     expect(screen.queryByRole('heading', { name: 'My logged time' })).not.toBeInTheDocument();
   });
@@ -84,7 +121,7 @@ describe('US7 — dashboard', () => {
       ...db().summary,
       scope: 'Personal',
       loggedMinutesInRange: 150,
-      upcomingDeadlines: [db().tasks.find((t) => t.status === 'InProgress')!],
+      upcomingDeadlines: [db().tasks.find((t) => t.status === 'Active')!],
     };
     renderApp(<Dashboard />, { url: '/dashboard', role: 'member' });
     expect(await screen.findByTestId('card-logged')).toHaveTextContent('2 h 30 m');
@@ -145,8 +182,11 @@ describe('US7 — dashboard', () => {
     expect(await screen.findByRole('heading', { name: 'المهام', level: 2 })).toBeInTheDocument();
     const status = await chart('المهام حسب الحالة');
     // RTL: categories read right-to-left, so the order is reversed.
-    expect(status.data.labels).toEqual(['متوقفة', 'مغلقة', 'منجزة', 'نشطة', 'جديدة']);
-    expect(status.data.series[0]).toEqual({ name: 'المهام', data: [1, 1, 1, 5, 4] });
+    expect(status.data.labels).toEqual(['مغلقة', 'منجزة', 'نشطة', 'للتنفيذ', 'جديدة']);
+    expect(status.data.series[0]).toEqual({ name: 'المهام', data: [1, 1, 4, 2, 3] });
+    // The colours travel with their bars when the order flips.
+    expect(status.data.colors).toEqual(['#d6457f', '#008a17', '#257de0', '#f47230', '#6a4ce2']);
+    expect(status.data.titles).toEqual({ x: 'حالة المهمة', y: 'عدد المهام' });
     const priority = await chart('المهام حسب الأولوية');
     expect(priority.data.labels).not.toContain('Medium');
   });

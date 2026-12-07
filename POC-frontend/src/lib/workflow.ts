@@ -1,26 +1,15 @@
 import type { ProjectStatus, TaskStatus } from 'lib/api/types';
 
-// data-model.md §4 — mirrored from the service's TaskWorkflow / ProjectWorkflow (UI hints only).
-export const TASK_STATUSES: readonly TaskStatus[] = [
-  'New',
-  'ToDo',
-  'InProgress',
-  'InReview',
-  'Blocked',
-  'Resolved',
-  'Closed',
-  'Reopened',
-];
+// Mirrored from the service's TaskWorkflow (UI hints only; the service has the final say).
+// Five statuses, in workflow order. This order is used everywhere a list of statuses is shown.
+export const TASK_STATUSES: readonly TaskStatus[] = ['New', 'ToDo', 'Active', 'Resolved', 'Closed'];
 
 export const TASK_TRANSITIONS: Record<TaskStatus, readonly TaskStatus[]> = {
-  New: ['ToDo', 'InProgress', 'Blocked'],
-  ToDo: ['InProgress', 'Blocked'],
-  InProgress: ['ToDo', 'InReview', 'Blocked', 'Resolved'],
-  InReview: ['InProgress', 'Blocked', 'Resolved'],
-  Blocked: ['ToDo', 'InProgress'],
-  Resolved: ['Closed', 'Reopened'],
-  Closed: ['Reopened'],
-  Reopened: ['ToDo', 'InProgress', 'Blocked', 'Resolved'],
+  New: ['ToDo', 'Active'],
+  ToDo: ['Active'],
+  Active: ['ToDo', 'Resolved'],
+  Resolved: ['Closed', 'Active'], // Active again = reopen
+  Closed: ['Active'], // reopen
 };
 
 export type ProjectTransition = { to: ProjectStatus; adminOnly?: boolean };
@@ -33,21 +22,5 @@ export const PROJECT_TRANSITIONS: Record<ProjectStatus, readonly ProjectTransiti
   Closed: [{ to: 'Active', adminOnly: true }],
   Archived: [],
 };
-
-export type TaskStatusGroup = 'new' | 'active' | 'resolved' | 'closed';
-
-export function taskStatusGroup(status: TaskStatus): TaskStatusGroup {
-  switch (status) {
-    case 'New':
-    case 'ToDo':
-      return 'new';
-    case 'Resolved':
-      return 'resolved';
-    case 'Closed':
-      return 'closed';
-    default:
-      return 'active';
-  }
-}
 
 export const isOpenTaskStatus = (status: TaskStatus): boolean => status !== 'Resolved' && status !== 'Closed';

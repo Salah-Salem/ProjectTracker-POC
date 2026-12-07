@@ -633,7 +633,7 @@ paths:
   /api/dashboard/projects-by-status:
     get: { tags: [Dashboard], parameters: *dashFilters, responses: { "200": { $ref: "#/components/responses/Series" } } }
   /api/dashboard/tasks-by-status:
-    get: { tags: [Dashboard], summary: Grouped New/Active/Resolved/Closed plus Blocked, parameters: *dashFilters, responses: { "200": { $ref: "#/components/responses/Series" } } }
+    get: { tags: [Dashboard], summary: "Tasks per status, one bar each in workflow order: New, ToDo, Active, Resolved, Closed", parameters: *dashFilters, responses: { "200": { $ref: "#/components/responses/Series" } } }
   /api/dashboard/tasks-by-priority:
     get: { tags: [Dashboard], parameters: *dashFilters, responses: { "200": { $ref: "#/components/responses/Series" } } }
   /api/dashboard/workload:
@@ -730,7 +730,7 @@ components:
     SystemRole: { type: string, enum: [Admin, ProjectManager, TeamLeader, Member] }
     ProjectStatus: { type: string, enum: [New, Active, OnHold, Resolved, Closed, Archived] }
     Priority: { type: string, enum: [Low, Medium, High, Critical] }
-    TaskStatus: { type: string, enum: [New, ToDo, InProgress, InReview, Blocked, Resolved, Closed, Reopened] }
+    TaskStatus: { type: string, enum: [New, ToDo, Active, Resolved, Closed] }
 
     ProblemDetails:
       type: object
@@ -827,7 +827,7 @@ components:
         - $ref: "#/components/schemas/Project"
         - type: object
           properties:
-            taskCounts: { type: object, properties: { new: { type: integer }, active: { type: integer }, blocked: { type: integer }, resolved: { type: integer }, closed: { type: integer }, overdue: { type: integer } } }
+            taskCounts: { type: object, properties: { new: { type: integer }, toDo: { type: integer }, active: { type: integer }, resolved: { type: integer }, closed: { type: integer }, overdue: { type: integer } } }
             memberCount: { type: integer }
             teamCount: { type: integer }
             estimatedMinutes: { type: integer }
@@ -998,7 +998,7 @@ components:
       properties:
         scope: { type: string, enum: [System, Projects, Team, Personal] }
         projects: { type: object, properties: { total: { type: integer }, new: { type: integer }, active: { type: integer }, resolved: { type: integer }, closed: { type: integer } } }
-        tasks: { type: object, properties: { total: { type: integer }, new: { type: integer }, active: { type: integer }, blocked: { type: integer }, resolved: { type: integer }, closed: { type: integer }, overdue: { type: integer }, assignedToMe: { type: integer } } }
+        tasks: { type: object, properties: { total: { type: integer }, new: { type: integer }, toDo: { type: integer }, active: { type: integer }, resolved: { type: integer }, closed: { type: integer }, overdue: { type: integer }, assignedToMe: { type: integer } } }
         upcomingDeadlines: { type: array, items: { $ref: "#/components/schemas/Task" }, description: "Caller's own open tasks due in the next 7 days (every role)" }
         loggedMinutesInRange: { type: integer, description: "Minutes the caller logged in the range (every role)" }
     ChartData:

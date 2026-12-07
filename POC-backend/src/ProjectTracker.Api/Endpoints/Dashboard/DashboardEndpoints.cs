@@ -12,7 +12,7 @@ public static class DashboardEndpoints
             .Produces<DashboardSummaryResponse>();
 
         Chart(group, "/projects-by-status", "ProjectsByStatus", "Projects by status", (d, q, ct) => d.ProjectsByStatusAsync(q, ct));
-        Chart(group, "/tasks-by-status", "TasksByStatus", "Tasks grouped New/Active/Resolved/Closed plus Blocked", (d, q, ct) => d.TasksByStatusAsync(q, ct));
+        Chart(group, "/tasks-by-status", "TasksByStatus", "Tasks per status: New, ToDo, Active, Resolved, Closed", (d, q, ct) => d.TasksByStatusAsync(q, ct));
         Chart(group, "/tasks-by-priority", "TasksByPriority", "Tasks by priority", (d, q, ct) => d.TasksByPriorityAsync(q, ct));
         Chart(group, "/workload", "Workload", "Open tasks per assignee", (d, q, ct) => d.WorkloadAsync(q, ct));
         Chart(group, "/effort", "Effort", "Estimated vs logged minutes per project", (d, q, ct) => d.EffortAsync(q, ct));
