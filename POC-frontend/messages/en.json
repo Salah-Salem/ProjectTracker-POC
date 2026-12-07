@@ -758,11 +758,11 @@
       "upload": "Upload photo",
       "change": "Change photo",
       "remove": "Remove photo",
-      "rules": "JPEG, PNG or WebP, up to 2 MB.",
+      "rules": "PNG, JPG, JPEG or WebP (.png, .jpg, .jpeg, .webp), up to 2 MB.",
       "uploaded": "Your photo was updated.",
       "removed": "Your photo was removed.",
       "errors": {
-        "type": "Choose a JPEG, PNG or WebP image.",
+        "type": "Choose a .png, .jpg, .jpeg or .webp image.",
         "size": "The photo must be 2 MB or smaller."
       }
     },

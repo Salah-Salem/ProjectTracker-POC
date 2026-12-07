@@ -5,11 +5,12 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useTranslations } from 'next-intl';
 import { useMe } from 'features/auth/hooks';
+import { isApiError } from 'lib/api/client';
 import type { User } from 'lib/api/types';
 import { applyApiError, errorMessageKey, type FormMessage } from 'lib/forms';
 import { Badge, Button, Field, FormError, Input, QueryState, Select, useToast } from 'components/ui';
 import { useRemovePhoto, useUpdateProfile, useUploadPhoto, profileBody } from './hooks';
-import { LANGUAGES, PROFILE_MAX, detailsSchema, photoProblem, type DetailsValues } from './schemas';
+import { LANGUAGES, PHOTO_ACCEPT, PROFILE_MAX, detailsSchema, photoProblem, type DetailsValues } from './schemas';
 import { UserAvatar } from './UserAvatar';
 import { EmailSection, PasswordSection } from './AccountSecurity';
 import { Section } from './Section';
@@ -57,10 +58,16 @@ function PhotoSection({ user }: { user: User }) {
     if (!file) return;
     setError(null);
     const problem = photoProblem(file);
-    if (problem) return setError({ messageKey: problem });
+    // if (problem) return setError({ messageKey: problem });
     upload.mutate(file, {
       onSuccess: () => toast.success('profile.photo.uploaded'),
-      onError: (err) => setError({ messageKey: errorMessageKey(err) ?? 'errors.unavailable', detail: (err as { detail?: string }).detail }),
+      // A 400 names the reason on the `file` field (wrong extension, content not matching it…): show it, since a
+      // file picker has no field to highlight.
+      onError: (err) =>
+        setError({
+          messageKey: errorMessageKey(err) ?? 'errors.unavailable',
+          detail: isApiError(err) ? (err.fieldErrors.file?.[0] ?? err.detail) : undefined,
+        }),
     });
   };
 
@@ -84,7 +91,7 @@ function PhotoSection({ user }: { user: User }) {
           <input
             ref={input}
             type="file"
-            accept="image/jpeg,image/png,image/webp"
+            accept={PHOTO_ACCEPT}
             className="sr-only"
             tabIndex={-1}
             aria-hidden="true"

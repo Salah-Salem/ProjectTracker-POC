@@ -839,7 +839,10 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** JPEG/PNG/WebP by content signature, max 2 MB. */
+        /**
+         * Max 2 MB. The file name must end in .png, .jpg, .jpeg or .webp (any case), and the content signature
+         *     must be that image type (PNG, JPEG or WebP). 400 on the `file` field otherwise.
+         */
         put: {
             parameters: {
                 query?: never;

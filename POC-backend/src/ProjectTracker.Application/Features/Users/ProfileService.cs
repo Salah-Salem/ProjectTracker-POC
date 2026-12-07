@@ -57,10 +57,12 @@ public sealed class ProfileService(
         return Result.Ok();
     }
 
-    public async Task<Result> SavePhotoAsync(Stream? content, long length, CancellationToken ct)
+    /// <summary>Validates the photo against <see cref="PhotoRules"/> (extension first: it costs nothing), then stores it.</summary>
+    public async Task<Result> SavePhotoAsync(Stream? content, long length, string? clientFileName, CancellationToken ct)
     {
         if (content is null) return Errors.Validation("file", "A photo file is required.");
-        var (fileName, error) = await photos.SaveAsync(caller.Id, content, length, ct);
+        if (PhotoRules.DeclaredType(clientFileName) is not { } declaredType) return Errors.Validation("file", PhotoRules.ExtensionError);
+        var (fileName, error) = await photos.SaveAsync(caller.Id, content, length, declaredType, ct);
         if (error is not null) return Errors.Validation("file", error);
 
         var user = await db.Users.FirstAsync(u => u.Id == caller.Id, ct);

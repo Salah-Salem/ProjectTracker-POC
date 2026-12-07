@@ -2,13 +2,12 @@ namespace ProjectTracker.Infrastructure.FileStorage;
 
 /// <summary>
 /// Profile photos under <c>Files:PhotoDirectory</c> (default App_Data/uploads/photos), outside any web root.
-/// Accepted only by content signature (JPEG/PNG/WebP) and size ≤ 2 MB; the client's file name and
-/// MIME type are ignored and the stored name is <c>{userId}.{ext}</c> (research R13, data-model.md AppUser.PhotoFileName).
+/// The content signature must be JPEG/PNG/WebP and agree with the extension the caller validated (see
+/// <see cref="PhotoRules"/>); size ≤ 2 MB. The client's MIME type is ignored, and the client's file name is
+/// never used as a path: the stored name is <c>{userId}.{ext}</c> (research R13, data-model.md AppUser.PhotoFileName).
 /// </summary>
 public sealed class PhotoStorage : IPhotoStorage
 {
-    public const long MaxBytes = 2 * 1024 * 1024;
-
     private static readonly Dictionary<string, string> ContentTypes = new()
     {
         ["jpg"] = "image/jpeg",
@@ -33,16 +32,17 @@ public sealed class PhotoStorage : IPhotoStorage
         return null;
     }
 
-    /// <summary>Validates and stores the photo; returns the stored file name, or an error message.</summary>
-    public async Task<(string? FileName, string? Error)> SaveAsync(string userId, Stream content, long length, CancellationToken ct)
+    public async Task<(string? FileName, string? Error)> SaveAsync(string userId, Stream content, long length, string declaredType, CancellationToken ct)
     {
-        if (length == 0) return (null, "The file is empty.");
-        if (length > MaxBytes) return (null, "The photo must be 2 MB or smaller.");
+        if (length == 0) return (null, PhotoRules.EmptyError);
+        if (length > PhotoRules.MaxBytes) return (null, PhotoRules.SizeError);
 
         using var buffer = new MemoryStream();
         await content.CopyToAsync(buffer, ct);
         var extension = DetectExtension(buffer.GetBuffer().AsSpan(0, (int)Math.Min(buffer.Length, 16)));
-        if (extension is null) return (null, "Only JPEG, PNG or WebP images are accepted.");
+        if (extension is null) return (null, PhotoRules.ContentError);
+        // e.g. "photo.png" whose bytes are a JPEG, or "cat.webp" that is really a renamed PNG.
+        if (extension != declaredType) return (null, PhotoRules.MismatchError);
 
         Directory.CreateDirectory(_directory);
         DeleteAll(userId);

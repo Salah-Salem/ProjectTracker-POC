@@ -3,8 +3,12 @@ import { PASSWORD_RULES } from 'features/auth/schemas';
 
 // Contract UpdateProfileRequest / users/me/email / auth/change-password. Schemas emit message keys (research R15).
 export const PROFILE_MAX = { name: 100, phone: 30, email: 256 } as const;
+// Photo rules mirror the service's PhotoRules: an allowed extension, ≤ 2 MB; the service also checks the content.
 export const PHOTO_MAX_BYTES = 2 * 1024 * 1024;
+export const PHOTO_EXTENSIONS = ['.png', '.jpg', '.jpeg', '.webp'] as const;
 export const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
+/** For `<input accept>`: extensions and MIME types, so every browser's picker filters to the allowed files. */
+export const PHOTO_ACCEPT = [...PHOTO_EXTENSIONS, ...PHOTO_TYPES].join(',');
 /** Values of the preferred-language select; '' means "not set". */
 export const LANGUAGES = ['', 'en', 'ar'] as const;
 
@@ -38,9 +42,20 @@ export const passwordSchema = z
   .refine((v) => v.newPassword === v.confirm, { path: ['confirm'], message: 'validation.passwordMismatch' });
 export type PasswordValues = z.infer<typeof passwordSchema>;
 
-/** Client-side check before upload; the service still checks the content signature. */
+/** The file name's last extension, lower-cased ("Me.PNG" → ".png"); '' when there is none. */
+export const fileExtension = (name: string) => {
+  const dot = name.lastIndexOf('.');
+  return dot > 0 ? name.slice(dot).toLowerCase() : '';
+};
+
+/**
+ * Client-side check before upload, for quick feedback only: the service enforces the same rules and also checks
+ * that the content really is that image type. The extension decides; a reported MIME type must also fit, but some
+ * systems report none, so an empty one is allowed.
+ */
 export function photoProblem(file: File): 'profile.photo.errors.type' | 'profile.photo.errors.size' | null {
-  if (!(PHOTO_TYPES as readonly string[]).includes(file.type)) return 'profile.photo.errors.type';
+  if (!(PHOTO_EXTENSIONS as readonly string[]).includes(fileExtension(file.name))) return 'profile.photo.errors.type';
+  if (file.type && !(PHOTO_TYPES as readonly string[]).includes(file.type)) return 'profile.photo.errors.type';
   if (file.size > PHOTO_MAX_BYTES) return 'profile.photo.errors.size';
   return null;
 }

@@ -20,10 +20,10 @@ public static partial class UserEndpoints
         group.MapPut("/me/photo", async (IFormFile? file, ProfileService profile, CancellationToken ct) =>
             {
                 await using var content = file?.OpenReadStream();
-                return (await profile.SavePhotoAsync(content, file?.Length ?? 0, ct)).ToHttp();
+                return (await profile.SavePhotoAsync(content, file?.Length ?? 0, file?.FileName, ct)).ToHttp();
             })
             .DisableAntiforgery()
-            .WithName("UploadMyPhoto").WithSummary("Upload your photo (JPEG/PNG/WebP by content, max 2 MB)");
+            .WithName("UploadMyPhoto").WithSummary("Upload your photo (.png/.jpg/.jpeg/.webp, content must match, max 2 MB)");
 
         group.MapDelete("/me/photo", async (ProfileService profile, CancellationToken ct) =>
                 (await profile.DeletePhotoAsync(ct)).ToHttp())

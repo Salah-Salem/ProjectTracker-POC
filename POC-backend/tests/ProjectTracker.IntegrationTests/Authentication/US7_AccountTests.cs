@@ -173,7 +173,8 @@ public class US7_AccountTests(TrackerFactory factory) : IClassFixture<TrackerFac
         PngBytes.CopyTo(big, 0);
         await client.PutAsync("/api/users/me/photo", PhotoContent(big, "big.png", "image/png")).ShouldBe(HttpStatusCode.BadRequest);
 
-        await client.PutAsync("/api/users/me/photo", PhotoContent(PngBytes, "../../me.txt", "text/plain")).ShouldBe(HttpStatusCode.NoContent);
+        // A path-traversal name is never used as a path: the stored name is always {userId}.{ext}.
+        await client.PutAsync("/api/users/me/photo", PhotoContent(PngBytes, "../../me.png", "text/plain")).ShouldBe(HttpStatusCode.NoContent);
         var me = await (await client.GetAsync("/api/users/me/profile")).ReadAsync<UserResponse>();
         Assert.True(me.HasPhoto);
         var stored = await factory.WithDbAsync(db => db.Users.Where(u => u.Id == user.Id).Select(u => u.PhotoFileName).SingleAsync());
@@ -188,6 +189,43 @@ public class US7_AccountTests(TrackerFactory factory) : IClassFixture<TrackerFac
 
         await client.DeleteAsync("/api/users/me/photo").ShouldBe(HttpStatusCode.NoContent);
         await client.GetAsync($"/api/users/{user.Id}/photo").ShouldBe(HttpStatusCode.NotFound);
+    }
+
+    private static readonly byte[] JpegBytes = [0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 0x4A, 0x46, 0x49, 0x46, 0x00, 0x01, 0x01, 0x00, 0x00, 0x01];
+    private static readonly byte[] WebpBytes = [.. "RIFF"u8, 0x24, 0x00, 0x00, 0x00, .. "WEBPVP8 "u8];
+
+    [Theory]
+    [InlineData("me.png", "png")]
+    [InlineData("ME.PNG", "png")]   // any case
+    [InlineData("me.jpg", "jpg")]
+    [InlineData("me.jpeg", "jpg")]  // .jpeg and .jpg are both JPEG; stored as .jpg
+    [InlineData("me.webp", "webp")]
+    public async Task Photo_AllowedExtension_WithMatchingContent_IsAccepted(string fileName, string storedExtension)
+    {
+        var (user, client) = await factory.CreateUserClientAsync(SystemRole.Member);
+        var bytes = storedExtension switch { "png" => PngBytes, "jpg" => JpegBytes, _ => WebpBytes };
+
+        await client.PutAsync("/api/users/me/photo", PhotoContent(bytes, fileName, "application/octet-stream")).ShouldBe(HttpStatusCode.NoContent);
+
+        var stored = await factory.WithDbAsync(db => db.Users.Where(u => u.Id == user.Id).Select(u => u.PhotoFileName).SingleAsync());
+        Assert.Equal($"{user.Id}.{storedExtension}", stored);
+    }
+
+    [Theory]
+    [InlineData("me.txt", "Only .png, .jpg, .jpeg or .webp files are accepted.")]   // not an image extension, even with PNG bytes
+    [InlineData("me.gif", "Only .png, .jpg, .jpeg or .webp files are accepted.")]   // an image, but not an allowed type
+    [InlineData("me", "Only .png, .jpg, .jpeg or .webp files are accepted.")]       // no extension at all
+    [InlineData("me.png.exe", "Only .png, .jpg, .jpeg or .webp files are accepted.")] // only the last extension counts
+    [InlineData("me.jpg", "The file's content does not match its extension.")]   // PNG bytes named .jpg
+    [InlineData("me.webp", "The file's content does not match its extension.")]
+    public async Task Photo_DisallowedExtension_OrMismatchedContent_IsRefused(string fileName, string error)
+    {
+        var (user, client) = await factory.CreateUserClientAsync(SystemRole.Member);
+
+        var res = await client.PutAsync("/api/users/me/photo", PhotoContent(PngBytes, fileName, "image/png")).ShouldBe(HttpStatusCode.BadRequest);
+
+        Assert.Contains(error, await res.Content.ReadAsStringAsync());
+        Assert.Null(await factory.WithDbAsync(db => db.Users.Where(u => u.Id == user.Id).Select(u => u.PhotoFileName).SingleAsync()));
     }
 
     [Fact]
