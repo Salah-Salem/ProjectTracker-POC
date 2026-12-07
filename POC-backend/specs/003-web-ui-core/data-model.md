@@ -26,6 +26,11 @@ Ended ──login ok──► Active (return to `next`)
 `proxy.ts` treats "has `pt_rt`" as possibly signed in (an optimistic check). It never treats it
 as authorized.
 
+The notification WebSocket (research R19) is authenticated by the same `pt_at` cookie. Before
+every connect and reconnect the client calls `POST /bff/auth/session`, which checks `pt_at`
+against the service and refreshes it when it is missing or rejected (contracts/bff.md); a
+session-ended answer stops reconnecting and follows the Ended transition above.
+
 ## 2. Current user (`/api/auth/me`, query key `['me']`)
 
 `id`, `displayName`, `email`, `role` (Admin | ProjectManager | TeamLeader | Member). It is loaded
@@ -43,19 +48,26 @@ Inputs:
 | Capability | Rule |
 |---|---|
 | `isProjectPm` | `project.projectManager?.id === me.id` |
+| `managesProject` | Admin or isProjectPm |
 | `leadsTeam(teamId)` | some team with `id === teamId` has `teamLeader?.id === me.id` |
 | `canCreateProject` | `role === Admin` |
-| `canChangeProjectStatus` | (Admin or isProjectPm) and not archived |
-| `allowedProjectTargets` | from the `PROJECT_TRANSITIONS` table (§4); Admin-only targets filtered for PMs |
+| `canManageUsers` | `role === Admin` (`/admin/users`) |
+| `canChangeProjectStatus` | managesProject and not archived |
+| `allowedProjectTargets` | from the `PROJECT_TRANSITIONS` table (§4); Admin-only targets filtered for PMs; Admins also get `Closed` with override when Closed is a target |
 | `canArchiveProject` | `role === Admin` and not archived |
-| `canCreateTask(project)` | Admin, or isProjectPm, or the user leads ≥ 1 team in the project; not archived |
-| `canEditTask(task)` | Admin, or isProjectPm, or `leadsTeam(task.teamId)`; task and project not archived |
+| `canCreateTask(project)` | managesProject, or the user leads ≥ 1 team in the project; not archived |
+| `canEditTask(task)` | managesProject, or `leadsTeam(task.teamId)`; task and project not archived |
 | `canArchiveTask(task)` | same as `canEditTask` |
-| `canChangeStatus(task)` | `canEditTask(task)` or `task.assignee?.id === me.id` |
-| `allowedTaskTargets(task)` | `TASK_TRANSITIONS[task.status]`, plus `Closed` (override) if Admin or isProjectPm |
-| `canAssign(task)` | Admin or isProjectPm (any active member); TL only when `leadsTeam(task.teamId)` |
-| `assigneeOptions(task)` | Admin/PM: all project members. TL: members whose `teams` include `task.teamId` |
-| `canSelfAssign(task)` | `task.allowSelfAssignment` and no assignee and status not Resolved/Closed |
+| `canChangeStatus(task)` | `canEditTask(task)` or (`task.assignee?.id === me.id`, task and project not archived) |
+| `allowedTaskTargets(task)` | `TASK_TRANSITIONS[task.status]`, plus `Closed` (override) if managesProject, the task is not Closed and Closed is not already a normal target |
+| `canAssign(task)` | managesProject, or TL when `leadsTeam(task.teamId)`; task and project not archived |
+| `assigneeOptions(task)` | Admin/PM: every active non-Admin user from `GET /api/users/assignable` (project members until it loads); someone outside the project is added to it by the service. TL: non-Admin members whose `teams` include `task.teamId`. Admins are never offered |
+| `canSelfAssign(task)` | `task.allowSelfAssignment`, no assignee, status open (New, ToDo, Active), not archived |
+| `canManageTeams(project)` | managesProject and project not archived (create, edit, archive teams) |
+| `canManageTeamMembers(team)` | (managesProject or `team.teamLeader.id === me.id`); project and team not archived (add members) |
+| `canRemoveTeamMembers(team)` | managesProject; project and team not archived (removal also removes the person from the project) |
+| `teamMemberCandidates(team)` | Same sources as `assigneeOptions` (Admin/PM: assignable users; TL: project members), minus Admins and anyone already on this or another team of the project (one team per project) |
+| Team leader options (team form) | Assignable users (project members until loaded) with role TeamLeader and not on another team of the project |
 | `canComment` | any user who can see the task |
 | `canEditComment(c)` | `c.canEdit` (computed by the service, 15-minute window) |
 | `canDeleteComment(c)` | `c.canEdit` or Admin or isProjectPm |
@@ -64,23 +76,26 @@ Inputs:
 
 Every rule only hides actions. A service refusal (403/404/409) is always shown (FR-028).
 
-## 4. Workflow tables (mirrored from spec 002 data-model.md)
+## 4. Workflow tables (mirrored from the service's `TaskWorkflow`)
 
-**Task** (`TASK_TRANSITIONS`):
+**Task** (`TASK_TRANSITIONS`; five statuses since 2026-12-07, in workflow order
+`TASK_STATUSES = New, ToDo, Active, Resolved, Closed`; the former InProgress, InReview, Blocked and
+Reopened were mapped to Active by the service):
 
 | From | To |
 |---|---|
-| New | ToDo, InProgress, Blocked |
-| ToDo | InProgress, Blocked |
-| InProgress | ToDo, InReview, Blocked, Resolved |
-| InReview | InProgress, Blocked, Resolved |
-| Blocked | ToDo, InProgress |
-| Resolved | Closed, Reopened |
-| Closed | Reopened |
-| Reopened | ToDo, InProgress, Blocked, Resolved |
+| New | ToDo, Active |
+| ToDo | Active |
+| Active | ToDo, Resolved |
+| Resolved | Closed, Active (reopen) |
+| Closed | Active (reopen) |
 
-Override: Admin or the project's PM may choose Closed from any status. The request is sent with
-`override: true`, and the UI asks for confirmation first.
+Open statuses (`isOpenTaskStatus`): New, ToDo, Active.
+
+Override: Admin or the project's PM may choose Closed from any status other than Closed (in
+practice New, ToDo or Active; Resolved → Closed is a normal move). It is offered as
+"Closed (override)", the request is sent with `override: true`, and the UI asks for confirmation
+first.
 
 **Project** (`PROJECT_TRANSITIONS`):
 
@@ -94,13 +109,25 @@ Override: Admin or the project's PM may choose Closed from any status. The reque
 
 Archive is a separate action: Admin only, final.
 
-**Status display groups** (dashboard and badges):
-- New = New + ToDo
-- Active = InProgress + InReview + Blocked, with Blocked also shown on its own
-- Resolved
-- Closed
+**Status look** (`src/lib/status-theme.ts`, research R21): statuses are no longer grouped; each is
+shown on its own, in workflow order. One table gives every status a colour (light / dark) and an
+icon, used by `StatusBadge`, `StatusDistribution` and the status charts:
 
-Badges always show text as well as colour (FR-031).
+| Task status | Light | Dark | Icon |
+|---|---|---|---|
+| New | `#6a4ce2` violet | `#9887ef` | new |
+| ToDo ("To do") | `#f47230` orange | `#e76624` | empty circle |
+| Active | `#257de0` blue | `#338ced` | autorenew |
+| Resolved | `#008a17` green | `#0aac23` | check circle |
+| Closed | `#d6457f` magenta | `#e24d8b` | lock |
+
+Project statuses reuse the task look for New, Active, Resolved and Closed; OnHold is amber
+(`#b07800` / `#d28e05`, pause icon) and Archived gray (`#6b7280` / `#9ca3af`, inventory icon). The
+root layout emits them as CSS variables (`--status-task-<status>`, `--status-project-<status>`)
+for `:root` and `html.dark`.
+
+Badges always show the icon and the translated name as well as colour; the name uses the normal
+text colour, never the status colour (FR-031, FR-046).
 
 ## 5. Forms and validation (zod schemas; the service remains authoritative)
 
@@ -111,12 +138,16 @@ Badges always show text as well as colour (FR-031).
 | Set password (activate / reset) | email and token (from the URL; must be present, else show "invalid link"), newPassword (≥ 8, upper, lower, digit, symbol), confirm (must match) |
 | Forgot password | email |
 | New project | key `^[A-Za-z][A-Za-z0-9]{1,9}$`, name 1–150, description ≤ 4000, priority (default Medium), startDate, targetEndDate (≥ startDate when both are set), projectManagerId (required; options from `/api/users?role=ProjectManager&isActive=true`, Admin only) |
-| Project status | status (from allowed targets), override (Admin, only when the target is Closed), version (hidden) |
+| Project status | status (from allowed targets; the current status is pre-selected as "<Status> (current)" and Save is disabled until it changes), override (Admin, only when the target is Closed), version (hidden) |
 | New / edit task | title 1–200, description ≤ 10000, teamId, priority, assigneeId (create only), startDate, dueDate (≥ startDate), estimate as h+m converted to 0–1,000,000 minutes, labels (≤ 10, each 1–30 characters), allowSelfAssignment, version (edit) |
-| Task status | status (allowed targets), note ≤ 500, override (implied for an out-of-table Closed), version |
+| Task status | status (allowed targets; the current status is pre-selected as "<Status> (current)" and Save is disabled until it changes), note ≤ 500, override (implied for an out-of-table Closed), version |
 | Assignee | assigneeId or null (unassign), version |
 | Comment | content 1–5000 |
 | Time log | workDate (required, ≤ UTC today), duration h (0–24) + m (0–59) giving 1–1440 minutes, description ≤ 1000 |
+| Team (create / edit) | name 1–100, description ≤ 1000 (character counter), teamLeaderId (optional; options per §3 "Team leader options"), version (edit) |
+| Add team member | userId (required; options from `teamMemberCandidates`) |
+| Remove team member | confirmation only; after a 409 with `openTasks`, the confirm repeats the request with `?openTasks=unassign` |
+| Profile photo | one file: extension `.png`, `.jpg`, `.jpeg` or `.webp`; a reported MIME type, if any, `image/png`, `image/jpeg` or `image/webp`; ≤ 2 MB (`photoProblem`). The picker's `accept` lists the same extensions and MIME types. The service also checks the content; its 400 reason (`errors.file`) is shown |
 
 Validation messages: schemas emit **message keys** (namespace `validation`, for example
 `validation.required` or `validation.maxLength {max}`), never text. `Field` translates them in the
@@ -136,7 +167,7 @@ Problem Details mapping:
 | 403 | Inline "You don't have permission to do that" |
 | 404 on a page load | Not-found page |
 | 404 on an action | Toast, then refetch |
-| 409 | Conflict banner that keeps the input and offers "Load latest". For workflow 409s, `detail` is shown |
+| 409 | Conflict banner that keeps the input and offers "Load latest". For workflow 409s, `detail` is shown. A 409 from a member removal may carry the RFC 9457 extension `openTasks: [{ id, key, title }]` (`ApiError.openTasks`); the dialog lists those tasks and offers "Unassign tasks and remove" |
 | 429 | "Too many attempts, try again later" |
 | 5xx / network error | Error state with Retry; actions say "Nothing was saved" |
 
@@ -145,12 +176,18 @@ Problem Details mapping:
 | Page | searchParams |
 |---|---|
 | `/projects` | `search`, `status`, `page` |
+| `/projects/[id]` | `tab` = (absent: overview) \| `tasks` \| `teams` \| `time` (time only when permitted) |
 | `/projects/[id]` (Tasks tab) | `tab=tasks`, `teamId`, `assigneeId` (id, `me` or `none`), `status` (repeatable), `priority` (repeatable), `dueFrom`, `dueTo`, `search`, `sort`, `page` |
+| `/teams/[teamId]` | — |
 | `/my/tasks` | `includeDone`, `page` |
 | `/my/available` | `page` |
 | `/my/time` | `from`, `to` (default: last 30 days), `page` |
 | `/dashboard` | `from`, `to`, `projectId`, `teamId`, `assigneeId`, `status`, `priority` |
 | `/sign-in` | `next` (sanitised: must start with a single `/`), `reason` (`session-ended`, `activated`, `password-reset`) |
+
+Paged lists request **10 rows per page** (`PROJECT_PAGE_SIZE`, `TASK_PAGE_SIZE`, `MY_PAGE_SIZE`,
+`TIME_PAGE_SIZE`, `USER_PAGE_SIZE`) and render through the shared `DataTable` and `Pagination`
+(research R18).
 
 ## 7. Cache map (TanStack Query keys and invalidation)
 
@@ -164,13 +201,20 @@ Problem Details mapping:
 | `['task', id]`, `['task', id, 'history' / 'comments' / 'time-logs']` | the matching GETs |
 | `['tasks', 'mine', p]`, `['tasks', 'available', p]` | GET /api/tasks/mine, /available |
 | `['time-logs', filters]` | GET /api/time-logs |
-| `['dashboard', endpoint, filters]` | GET /api/dashboard/* |
+| `['dashboard', endpoint, filters]` | GET /api/dashboard/* (`summary` and the chart endpoints `projects-by-status`, `tasks-by-status`, `tasks-by-priority`, `workload`, `effort`, `overdue-by-project`, `time-summary`) |
+| `['team', id]` | GET /api/teams/{id} |
+| `['users', filters]`, `['users', 'assignable']` | GET /api/users, GET /api/users/assignable (Admin/PM only) |
+| `['user-photo', id]` | GET /api/users/{id}/photo |
+| `['notifications', filters]`, `['notifications', 'unread-count']` | GET /api/notifications, /unread-count |
 
 | Mutation | Invalidates |
 |---|---|
 | create project | `['projects']` |
 | project status / archive | `['project', id]`, `['projects']`, `['dashboard']` |
-| create / edit / archive task | `['tasks', projectId]`, `['task', id]`, `['project', projectId]`, `['dashboard']` |
+| create / edit / archive task | `['tasks', projectId]`, `['task', id]`, `['project', projectId]`, `['project', projectId, 'members']` (an outside assignee joins the project), `['dashboard']` |
+| create / edit / archive team, add / remove member | `['project', projectId, 'teams']`, `['project', projectId, 'members']`, `['project', projectId]`, `['team', id]`, `['dashboard']` |
+| mark notification(s) read | `['notifications']` |
+| real-time notification received | `['notifications']`, plus the related `['task', id]` (and its comments for a comment; `['tasks']` and `['dashboard']` for assignment changes) or `['project', id]` and `['projects']` |
 | status / assignee / self-assign | `['task', id]` (+ history), `['tasks']`, `['dashboard']` |
 | comment add / edit / delete | `['task', id, 'comments']` |
 | time log add / edit / delete | `['task', id]`, `['task', id, 'time-logs']`, `['time-logs']`, `['project', projectId]`, `['dashboard']` |
@@ -198,6 +242,11 @@ Problem Details mapping:
 Toasts store **message keys**, not text, so a language switch re-renders them in the new
 language.
 
+**Rehydration guard** (`ui`): the persisted slice is read back by `StoreProvider` after mount
+(`skipHydration`). Until that has happened, writes to `pt-ui` are ignored, so an early `set()`
+(for example the mobile navigation closing itself on mount) cannot overwrite the saved theme and
+sidebar state with the defaults.
+
 ## 10. Language (research R15, R16)
 
 | Item | Rule |
@@ -208,4 +257,5 @@ language.
 | Format locale | `en` → `en`; `ar` → `ar-u-nu-latn` (Western digits) |
 | Catalogues | `messages/en.json` (source of truth) and `messages/ar.json`: same keys, same ICU arguments, no empty values |
 | Never translated | User-entered text, project, team and user names, labels, task keys, email addresses |
-| Translated enums | `enums.role.*`, `enums.projectStatus.*`, `enums.taskStatus.*`, `enums.priority.*`, `enums.historyKind.*`, `enums.dashboardScope.*` |
+| Translated enums | `enums.role.*`, `enums.projectStatus.*`, `enums.taskStatus.*` (New, ToDo "To do", Active, Resolved, Closed), `enums.priority.*`, `enums.historyKind.*`, `enums.dashboardScope.*` |
+| Notification text | Notification titles and messages come from the service in English and are shown as sent (`lang="en"`, `dir="ltr"`) |

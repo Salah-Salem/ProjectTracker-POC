@@ -140,6 +140,8 @@ constitution (v1.0.0) is binding.
   accepted only if the first bytes match JPEG/PNG/WebP signatures and size ≤ 2 MB; client file
   name and MIME type are ignored. Served through authorized `GET /api/users/{id}/photo`.
 - **Rationale**: README §4.2/§4.6 file rules; attachments are deferred, photos are in scope.
+- **Revised 2026-12-07** (R20): the client file name's extension is now checked as well (it is
+  still never used as a path) and must agree with the content signature.
 
 ## R14. Dashboard aggregation
 - **Decision**: One `DashboardService` builds a scoped `IQueryable<WorkTask>` /
@@ -147,6 +149,14 @@ constitution (v1.0.0) is binding.
   `Sum` in SQL. Status grouping is a single static map (`StatusGroups`) used by every metric.
   Time series group by `CreatedAt.Date` / `ResolvedAt.Date` (translated to SQLite `date()`).
 - **Rationale**: FR-035, SC-004; README §4.10 "server-side aggregation".
+- **Revised 2026-12-06/07**: the `tasks-over-time` series (created/completed per day) was removed;
+  the only remaining time series is `time-summary` (logged minutes per work date). Scopes: Admin =
+  system; PM = projects they manage plus tasks/time logs assigned to or logged by them anywhere;
+  Team Leader = their teams' tasks plus their own; Member = own tasks and time. Every role's
+  project scope also includes projects they work on (active membership or an assigned task), and
+  the summary's `upcomingDeadlines` (own open tasks due within 7 days) and `loggedMinutesInRange`
+  (own time only) are computed for every role, not just Members. `StatusGroups` was deleted
+  (R21): cards and `tasks-by-status` count each status separately in `TaskWorkflow.Ordered`.
 
 ## R15. Time zones
 - **Decision** (revised by change request): users have no stored time zone. The API returns UTC
@@ -159,7 +169,9 @@ constitution (v1.0.0) is binding.
   SQLite file per fixture (migrations applied), a stepping `TimeProvider`, a capturing email
   sender, background services disabled and invoked explicitly by tests. A `TestUsers` helper
   seeds users per role and logs in to obtain bearer tokens. `Unit/` tests cover `AccessService`,
-  `TaskWorkflow`, `ProjectWorkflow`, time-log validation and `StatusGroups`.
+  `TaskWorkflow`, `ProjectWorkflow`, time-log validation and `StatusGroups` (those tests were deleted
+  with `StatusGroups` itself on 2026-12-07, R21). Real-time pushes are tested with the SignalR
+  .NET client against the test server (R18).
 - **Rationale**: Constitution III (integration tests first, per story); README §13 lists unit
   and security tests, all mapped to SC-003/SC-008.
 
@@ -167,3 +179,81 @@ constitution (v1.0.0) is binding.
 - **Decision**: Built-in `AddOpenApi()` with a bearer security scheme; document at
   `/openapi/v1.json`. No Swagger UI package (Constitution I); any OpenAPI viewer can load it.
 - **Rationale**: Constitution II; README "Swagger / OpenAPI" is satisfied by the document.
+
+## R18. Real-time notification transport (2026-12-06)
+- **Decision**: ASP.NET Core SignalR (shared framework, no extra server package) with one
+  server → client hub, `NotificationHub` at `/hubs/notifications` (`[Authorize]`,
+  `CloseOnAuthenticationExpiration = true`), strongly typed client method
+  `NotificationReceived(NotificationResponse)`; JSON protocol with string enums to match the REST
+  contract. Connections are addressed by user id (NameIdentifier claim), so every open tab of the
+  recipient gets the push. Pushing is done by `RealtimeNotificationInterceptor`, an EF Core
+  `SaveChangesInterceptor` registered on `AppDbContext`: it captures added `Notification` rows when
+  a save starts and sends them only after the save succeeds (cleared on failure); push errors are
+  logged and never fail the request. Feature services are unchanged — they still only add rows (R9).
+- **Rationale**: FR-039; a push never announces a rolled-back change; the stored row remains the
+  source of truth and the inbox REST endpoints recover anything missed. Closing at token expiry
+  means a deactivated user or ended session loses the stream within one access-token lifetime.
+- **Alternatives**: polling only (the original README §17 Q9 default) — slower feedback; Server-Sent
+  Events — would need hand-written fan-out and reconnection; publishing from
+  `NotificationPublisher` before save — could push notifications whose transaction fails.
+- **Note**: the hub is not a REST endpoint, so it is not listed in
+  `contracts/project-tracker-api.yaml`.
+
+## R19. Hub authentication from the browser (2026-12-06)
+- **Decision**: The hub uses the same bearer scheme as the API. Non-browser clients send
+  `Authorization: Bearer`. For the web app, the BFF proxies `/bff/hubs/*` to `/hubs/*` (WebSocket
+  upgrade), and `HubCookieAuthentication` (bearer `OnMessageReceived` event) accepts the BFF's
+  httpOnly access-token cookie as the token — only on `/hubs` paths, only when no Authorization
+  header is present, and only when the `Origin` header is in `Realtime:AllowedOrigins` (default:
+  the origin of `Email:AppBaseUrl`). Cookie name `Realtime:AccessTokenCookie` (default `pt_at`).
+- **Rationale**: the browser never holds a token; the Origin check blocks cross-site WebSocket
+  hijacking; limiting it to hub paths keeps REST endpoints header-only.
+- **Alternatives**: `access_token` query string (SignalR default for WebSockets) — would expose the
+  token to the browser and to logs; cookie authentication scheme — a second scheme for one path.
+
+## R20. Profile photo validation (2026-12-07)
+- **Decision**: One `PhotoRules` class (Application/Abstractions/FileStorage) holds the rules and
+  messages: a file is required ("A photo file is required."); the client file name must end in
+  .png, .jpg, .jpeg or .webp, any case ("Only .png, .jpg, .jpeg or .webp files are accepted.");
+  not empty ("The file is empty."); at most 2 MB ("The photo must be 2 MB or smaller."); content
+  signature must be PNG/JPEG/WebP ("The file is not a valid PNG, JPEG or WebP image.") and match
+  the extension, with .jpg/.jpeg both meaning JPEG ("The file's content does not match its
+  extension."). Checked in that order (extension first because it costs nothing); all failures are
+  400 on the `file` field. Stored name stays `{userId}.{ext}` (R13).
+- **Rationale**: the extension alone proves nothing, so content is always checked, and requiring
+  both to agree rejects renamed files.
+- **Alternatives**: trusting the client MIME type — client-controlled; content-only (previous R13
+  behaviour) — accepted names that lie about the type.
+
+## R21. Task status unification (2026-12-07)
+- **Decision**: Five statuses `New=0, ToDo=1, Active=2, Resolved=5, Closed=6` with explicit numbers
+  (stored as integers). InProgress (2) became Active; retired InReview (3), Blocked (4) and
+  Reopened (7) are never reused. Transitions: New → ToDo/Active; ToDo → Active; Active →
+  ToDo/Resolved; Resolved → Closed/Active; Closed → Active; Admin/PM override to Closed kept.
+  Reopening (non-open → open) clears ResolvedAt. `StatusGroups` is deleted; counts and the
+  `tasks-by-status` chart use `TaskWorkflow.Ordered`. Project `taskCounts` and dashboard task cards
+  expose `toDo` and no longer expose `blocked`. Data migration `20261207120000_UnifyTaskStatuses`
+  maps 3, 4, 7 → 2 in `Tasks` and `TaskStatusHistory` and deletes history rows that became
+  Active → Active; Down is a no-op (the mapping cannot be undone, and 2 is still valid in the old
+  enum).
+- **Rationale**: a simpler fixed workflow; each status maps to one card/bar, so the grouping layer
+  (New + To Do, In Progress + In Review + Blocked + Reopened) is no longer needed, and a "reopen"
+  is just a move back to Active.
+- **Alternatives**: renumbering the enum 0–4 — would corrupt stored data without a full remap;
+  keeping the retired values as hidden statuses — kept the complexity the change removes.
+
+## R22. Assignment and team-membership rules (2026-12-06/07)
+- **Decision**: Admins and the project's PM may assign a task to, add to a team, or make team
+  leader any active user; a non-member joins the project in the same save via
+  `MembershipService.EnsureMemberAsync` (notification, membership email and audit as for a normal
+  add). Team Leaders assign only to members of the task's team and add only existing project
+  members to their own team. `GET /api/users/assignable` (Admin or ProjectManager role) lists
+  active non-Admin users with their role for the picker. A user is on at most one non-archived
+  team per project (leaders included; 409 naming the other team). Removing a team member is
+  Admin/PM only and also removes the user from the project through `MembershipService.LeaveProjectAsync`
+  (same open-task 409 with an `openTasks` extension of `{id, key, title}` unless
+  `openTasks=unassign`); the project's own PM only leaves the team.
+- **Rationale**: managers can staff a task or team in one step; Team Leaders still cannot grow the
+  project (FR-014/FR-015); one team per project keeps team workload and leader scope unambiguous.
+- **Alternatives**: requiring a separate "add to project" call first (original rule) — extra step
+  with no added safety, since only managers can do it anyway.

@@ -47,6 +47,70 @@ replaced; none of it remains reachable.
 - Correction during planning: archiving a project is Admin-only (spec 002 contract); FR-012 and
   Story 2 updated accordingly.
 
+### Session 2026-12-07
+
+Amendments after the core slice shipped; they record what the UI does today. User administration
+(`/admin/users`) and the profile page (`/profile`) were also added after the core slice; they are
+listed in contracts/ui-routes.md and are not re-specified here beyond the photo rules (FR-047).
+
+- Q: Is team management still out of scope? → A: No. A project's Teams tab lists its teams, and a
+  team page (`/teams/<id>`) shows the team's details and its members with their workload. Admins
+  and the project's Project Manager create, edit and archive teams; Admins, the Project Manager and
+  the team's own leader add members; only Admins and the Project Manager remove them (User Story 8,
+  FR-041–FR-043).
+- Q: Who can be picked as an assignee or a new team member? → A: Admins and the project's Project
+  Manager can pick any active user who is not an Admin, even someone outside the project (the
+  service then adds that person to the project). Team Leaders can pick only the members of their
+  own team. Admins are never offered. A person is on at most one team per project, so people
+  already on another team of the project are not offered as team members or team leaders.
+- Q: What does removing a team member do? → A: It also removes that person from the project (a
+  Project Manager who is removed from a team only leaves the team, because they still manage the
+  project). If the person still has open tasks in the project, the service refuses and returns
+  the list of those tasks. The dialog shows that list and offers "Unassign tasks and remove",
+  which repeats the removal and unassigns those tasks.
+- Q: Are notifications in scope? → A: Yes, in the app header: a notification bell with a live
+  unread badge and a panel with the newest notifications (mark one or all as read, open the
+  related page). New notifications arrive in real time over one connection per browser tab, show
+  a short message, and refresh the related screens. If the real-time connection cannot start, the
+  app keeps working, retries quietly in the background and never shows a connection error on the
+  page (User Story 9, FR-044–FR-045).
+- Q: How many task statuses are there now? → A: Five, in this workflow order: New, To do, Active,
+  Resolved, Closed. In Progress, In Review, Blocked and Reopened no longer exist; existing tasks in
+  those statuses became Active. Allowed moves: New → To do or Active; To do → Active; Active → To do
+  or Resolved; Resolved → Closed, or back to Active (reopen); Closed → Active (reopen). Admins and
+  the project's Project Manager may still close a task from any other status as an override. The
+  dashboard and the project page no longer group statuses or show Blocked separately.
+- Q: How do statuses look? → A: Each status has one colour and one icon used everywhere (badges,
+  the status distribution bar and the "Tasks by status" chart): New violet, To do orange, Active
+  blue, Resolved green, Closed magenta, with separate light and dark shades checked for contrast
+  and colour-blind separation. Project statuses with the same name look the same; On hold is amber
+  and Archived gray. A status is always shown with its icon and name, never by colour alone.
+- Q: What does the dashboard show now? → A: The "tasks created vs. completed over time" chart is
+  removed. Every role, not only Members, also sees their own open tasks due in the next 7 days and
+  the time they logged in the range. The Tasks card and the project page show how tasks split
+  across the five statuses as one bar with a legend of counts and shares. Every chart names what
+  each axis measures, and "Tasks by status" and "Projects by status" paint each bar in its status
+  colour.
+- Q: How does the status-change dialog behave? → A: For both tasks and projects, the dialog opens
+  with the current status pre-selected and labelled "<Status> (current)"; Save stays disabled until
+  a different status is chosen.
+- Q: How are unexpected errors shown? → A: An unexpected error while rendering a page never shows
+  raw error text. Signed-in pages show a friendly "Something went wrong" message with "Try again"
+  and "Go to the dashboard" inside the normal app shell; public pages show the same message; an
+  error in the root layout itself shows a fixed bilingual fallback (FR-039).
+- Q: How do lists page? → A: Every table (projects, project tasks, my tasks, available tasks, my
+  time, users, team members) uses the same table component, and the paged lists use the same
+  pager: 10 rows per page, "Page X of Y", Previous/Next and numbered page links (hidden on small
+  screens), and no pager when everything fits on one page. A team's member table is not paged. On
+  small screens tables scroll horizontally instead of turning into cards (FR-040).
+- Q: What photos can a user upload? → A: PNG, JPG/JPEG or WebP (`.png`, `.jpg`, `.jpeg`, `.webp`),
+  up to 2 MB. The file picker offers only those types, the app checks extension, type and size
+  before uploading, and when the service refuses a file its reason is shown (FR-047).
+- Correction: these amendments needed service changes (an assignable-users list, the team-member
+  removal rules, the five-status workflow, removal of the over-time chart, the role-wide personal
+  dashboard panel and the notification hub). They were made in the service under spec 002; the
+  "No backend changes" assumption below applies to the core slice only.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Sign in and stay signed in (Priority: P1)
@@ -114,9 +178,12 @@ confirm WEB is not listed and its address shows "not found".
 4. **Given** a Project Manager, Team Leader or Member, **When** they view Projects, **Then** no
    "New project" action is shown.
 5. **Given** a project detail page, **When** it loads, **Then** it shows status, priority, dates,
-   manager, member list, estimated vs. logged effort, and the time summary by task and by user
-   when the viewer is allowed to see it.
-6. **Given** an Admin or the project's Project Manager, **When** they change the project status
+   manager, member list, estimated vs. logged effort, how the project's tasks split across the
+   five task statuses (with the overdue count), its teams (Teams tab), and the time summary by
+   task and by user when the viewer is allowed to see it.
+6. **Given** an Admin or the project's Project Manager, **When** they open the status dialog,
+   **Then** the current status is pre-selected as "<Status> (current)" and Save stays disabled
+   until another allowed status is chosen; **When** they change the project status
    (for example New → Active), or an Admin archives it, **Then** the change is saved and shown; when the
    service refuses (no manager to become Active, closing with open tasks without override,
    stale version), the reason is shown and the page reflects the current state.
@@ -138,7 +205,7 @@ it.
 browser.
 
 **Independent Test**: As a Project Manager, create task "Login page" in WEB, assign it to a
-member, move it New → In Progress → Resolved → Closed and add a comment; confirm the history shows
+member, move it New → Active → Resolved → Closed and add a comment; confirm the history shows
 each step. As a Member, confirm no create/edit actions appear and status can be changed only on
 own tasks. Edit the same task in two browser windows and confirm the second save reports a
 conflict.
@@ -158,12 +225,17 @@ conflict.
 4. **Given** a task page, **When** it loads, **Then** it shows key, title, description, status,
    priority, team, assignee, reporter, dates, estimate vs. logged time, labels, the comment
    thread, and the status and assignment history.
-5. **Given** a user allowed to change the task's status, **When** they pick a new status (with an
-   optional note), **Then** the change is saved, the status and history update, and statuses the
-   workflow does not allow from the current one are not offered.
+5. **Given** a user allowed to change the task's status, **When** they open the status dialog,
+   **Then** the current status is pre-selected as "<Status> (current)", only statuses the
+   five-status workflow allows from it are offered (plus "Closed (override)" for Admins and the
+   project's Project Manager), and Save stays disabled until a different status is chosen;
+   **When** they save (with an optional note), **Then** the change is saved and the status and
+   history update.
 6. **Given** a user allowed to assign, **When** they choose an assignee, **Then** only eligible
-   people are offered (active project members; for a Team Leader, members of their team), and the
-   saved assignee is shown with a new assignment-history entry.
+   people are offered (for Admins and the project's Project Manager, any active user who is not
+   an Admin, including people outside the project, who are added to it on save; for a Team
+   Leader, members of their team), and the saved assignee is shown with a new
+   assignment-history entry.
 7. **Given** two people editing the same task, **When** the second one saves, **Then** they are
    told the task was changed by someone else, their input is kept, and they can reload the latest
    version before trying again.
@@ -286,13 +358,15 @@ user; apply a project filter and confirm every card and chart changes together.
 **Acceptance Scenarios**:
 
 1. **Given** any signed-in user, **When** they open the dashboard, **Then** they see summary
-   cards (projects by status group, tasks by status group including Blocked, overdue, assigned to
-   me) and charts (projects by status, tasks by status, tasks by priority, tasks created vs.
-   completed over time, workload by member, estimated vs. logged effort, overdue by project), each
-   limited to their scope as returned by the service.
-2. **Given** a Member, **When** they open the dashboard, **Then** it emphasises their own tasks,
-   upcoming deadlines and logged time, and charts that do not apply to their scope are not shown
-   as empty boxes.
+   cards (projects by status, except in a Member's personal scope; tasks split across the five
+   task statuses as one bar with counts and shares; overdue; assigned to me) and charts (projects
+   by status, tasks by status, tasks by priority, workload by member, estimated vs. logged effort,
+   overdue by project), each limited to their scope as returned by the service. Every chart names
+   what each axis measures, and the status charts paint each bar in that status's colour.
+2. **Given** any signed-in user, **When** they open the dashboard, **Then** they also see their
+   own open tasks due in the next 7 days and the time they logged in the range. **Given** a
+   Member, **Then** the charts are limited to tasks by status, tasks by priority and their logged
+   time per day, and charts that do not apply to their scope are not shown as empty boxes.
 3. **Given** filters for date range, project, team, assignee, status and priority, **When** the
    user applies them, **Then** all cards and charts update together and the active filters are
    visible and can be cleared.
@@ -300,6 +374,73 @@ user; apply a project filter and confirm every card and chart changes together.
    there is nothing to show yet instead of a blank chart.
 5. **Given** a summary card such as "Overdue" or "Assigned to me", **When** the user selects it,
    **Then** they are taken to the matching task list.
+
+---
+
+### User Story 8 - Manage project teams (Priority: P2, added 2026-12-07)
+
+Admins and the project's Project Manager organise a project's people into teams: they create,
+edit and archive teams and choose a leader. Team members can be added by those managers or the
+team's leader; removing a member also removes them from the project.
+
+**Why this priority**: Team Leader scope (task creation, assignment, dashboard) depends on teams,
+which previously had to be set up through the service.
+
+**Independent Test**: As the Project Manager of WEB, open the Teams tab, create team "Frontend"
+with a Team Leader, add a user who is not yet in the project and confirm they now appear as a
+project member; assign that person a task, then try to remove them from the team and confirm the
+open task is listed and "Unassign tasks and remove" completes the removal. As the team's leader,
+confirm members can be added but not removed.
+
+**Acceptance Scenarios**:
+
+1. **Given** a project the user can see, **When** they open its Teams tab, **Then** they see its
+   non-archived teams with name, description, leader and member count, each linking to the team
+   page; an empty state is shown when there are none.
+2. **Given** an Admin or the project's Project Manager, **When** they create or edit a team (name,
+   optional description, optional leader), **Then** the team is saved and shown; leaders are chosen
+   from active users with the Team Leader role who are not on another team of the project, and a
+   leader from outside the project joins it.
+3. **Given** a team page, **When** it loads, **Then** it shows the team's details and its members
+   with open tasks and estimated and logged time; an archived team is labelled and read-only.
+4. **Given** an Admin, the project's Project Manager or the team's leader, **When** they add a
+   member, **Then** only eligible people are offered (Admins and the Project Manager: any active
+   non-Admin user, who joins the project if needed; the leader: project members) and nobody already
+   on a team of the project.
+5. **Given** an Admin or the project's Project Manager, **When** they remove a member and confirm,
+   **Then** the member leaves the team and the project (a Project Manager only leaves the team);
+   **When** the member still has open tasks, **Then** the dialog lists them and offers "Unassign
+   tasks and remove".
+6. **Given** an Admin or the project's Project Manager, **When** they archive a team and confirm,
+   **Then** it is archived and they return to the project's Teams tab.
+
+---
+
+### User Story 9 - Real-time notifications (Priority: P3, added 2026-12-07)
+
+Signed-in users see a bell in the app header with their unread count, open a panel of their newest
+notifications, and go straight to the related task or project. New notifications appear without
+reloading.
+
+**Why this priority**: Useful awareness, but every notified change is also visible on the
+relevant pages.
+
+**Independent Test**: Sign in as a Member in one browser and as the Project Manager in another;
+assign the Member a task; confirm the Member's unread badge increases, a short message appears and
+their task lists refresh without reloading; open the notification and confirm it leads to the task
+and is marked read; stop the service briefly and confirm no error appears and the bell recovers.
+
+**Acceptance Scenarios**:
+
+1. **Given** a signed-in user, **When** any app page loads, **Then** the header shows a bell with
+   the unread count (if any).
+2. **Given** the bell, **When** the user opens it, **Then** the newest notifications are listed
+   with title, message, time and unread marker, with "Mark all as read"; selecting one marks it
+   read and opens its page.
+3. **Given** a signed-in user, **When** a new notification is sent to them, **Then** the unread
+   count updates, a short message appears and the related screens refresh, without reloading.
+4. **Given** the real-time connection cannot be established or drops, **When** the user keeps
+   working, **Then** no error is shown on the page and the connection is retried in the background.
 
 ---
 
@@ -338,8 +479,21 @@ user; apply a project filter and confirm every card and chart changes together.
   the other language; the user sees the translated generic message for that kind of error.
 - **Bidirectional text**: an English project name inside an Arabic page (or the reverse), task
   keys, email addresses and durations render readably and do not reorder neighbouring text.
-- **Small screens**: navigation collapses into a menu, tables become stacked cards or scroll
-  horizontally, and every action remains reachable on a phone-sized screen.
+- **Small screens**: navigation collapses into a menu, tables scroll horizontally inside their
+  card, and every action remains reachable on a phone-sized screen.
+- **Unexpected page error**: if a page fails while rendering, the user sees a friendly "Something
+  went wrong" message with "Try again" and a link to the dashboard (signed-in pages keep the app
+  shell); raw error text is never shown.
+- **Removing a team member who still has open tasks**: the removal is refused, the dialog lists
+  the open tasks (key and title), and the user can confirm "Unassign tasks and remove" or cancel.
+- **Real-time connection unavailable**: if the notification connection cannot start or drops
+  (service restarting, network loss, expired access), the page keeps working, the connection is
+  retried in the background, and the unread count is still refreshed periodically; no connection
+  error is shown on the page. If the session cannot be renewed, the normal session-ended flow
+  applies.
+- **Photo refused**: a file with another extension or type, or larger than 2 MB, is refused with
+  the reason next to the photo; a refusal from the service (for example content that does not
+  match the extension) is shown the same way.
 
 ## Requirements *(mandatory)*
 
@@ -352,8 +506,9 @@ user; apply a project filter and confirm every card and chart changes together.
   dashboard, NFT marketplace, demo tables, demo profile, right-to-left demo) MUST remain
   reachable.
 - **FR-002**: The app MUST provide a shell for signed-in users with navigation to Dashboard,
-  Projects, My tasks, Available tasks and My time, the signed-in user's name and role, a
-  light/dark mode switch, a language switch (Arabic/English), and Sign out.
+  Projects, My tasks, Available tasks and My time (plus Users for Admins), the signed-in user's
+  name and role, a notification bell (FR-044), a light/dark mode switch, a language switch
+  (Arabic/English), and an account menu with My profile and Sign out.
 - **FR-003**: The app MUST keep the user signed in while the service allows the session to be
   renewed, renewing it without user action, and MUST send the user to sign-in with a "session
   ended" message when it cannot be renewed.
@@ -379,12 +534,14 @@ user; apply a project filter and confirm every card and chart changes together.
 
 - **FR-010**: Users MUST be able to list visible projects (paged, searchable by name or key,
   filterable by status) and open a project detail page with status, priority, dates, manager,
-  members, estimated vs. logged effort and time summary (when permitted).
+  members, estimated vs. logged effort, the task split across the five task statuses, its teams,
+  and time summary (when permitted).
 - **FR-011**: Admins MUST be able to create a project from the UI with all fields defined in spec
   002 (name, key, description, start date, target end date, priority, Project Manager).
 - **FR-012**: Admins and the project's Project Manager MUST be able to change project status from
   the UI, and Admins MUST be able to archive a project; only status changes the user is allowed
-  to make MUST be offered.
+  to make MUST be offered. The status dialog MUST open with the current status pre-selected
+  (labelled "(current)") and MUST NOT allow saving until a different status is chosen.
 
 **Tasks**
 
@@ -396,10 +553,14 @@ user; apply a project filter and confirm every card and chart changes together.
 - **FR-015**: Admins, the project's Project Manager and Team Leaders (within their team) MUST be
   able to create, edit and archive tasks from the UI; these actions MUST NOT be shown to Members.
 - **FR-016**: Users allowed to change a task's status MUST be able to do so with an optional note;
-  only statuses reachable under the spec 002 workflow MUST be offered, including Closed only from
-  Resolved unless the user is an Admin or the project's Project Manager.
-- **FR-017**: Users allowed to assign MUST be offered only eligible assignees, and MUST be able to
-  unassign.
+  only statuses reachable under the five-status workflow (New, To do, Active, Resolved, Closed;
+  see Clarifications 2026-12-07) MUST be offered, including Closed only from Resolved unless the
+  user is an Admin or the project's Project Manager (override, confirmed first). The status dialog
+  MUST open with the current status pre-selected (labelled "(current)") and MUST NOT allow saving
+  until a different status is chosen.
+- **FR-017**: Users allowed to assign MUST be offered only eligible assignees (Admins and the
+  project's Project Manager: any active non-Admin user, including people outside the project;
+  Team Leaders: members of their team), and MUST be able to unassign.
 - **FR-018**: Users MUST be able to see a list of their assigned tasks across projects and a list
   of available tasks they can self-assign, and self-assign with one action.
 - **FR-019**: Users who can see a task MUST be able to comment; edit and delete actions on a
@@ -419,8 +580,9 @@ user; apply a project filter and confirm every card and chart changes together.
 **Dashboard**
 
 - **FR-023**: Signed-in users MUST land on a dashboard showing the spec 002 summary cards and
-  charts for their scope, using the service's figures and status grouping without recalculating
-  them.
+  charts for their scope (without the removed over-time chart), plus their own upcoming deadlines
+  and logged time, using the service's figures without recalculating them. Every chart MUST label
+  both axes.
 - **FR-024**: Dashboard filters (date range, project, team, assignee, status, priority) MUST
   apply to every card and chart together and be clearable in one action.
 
@@ -442,7 +604,8 @@ user; apply a project filter and confirm every card and chart changes together.
 - **FR-030**: Every page MUST be usable on screens from 360 px wide (phone) to desktop, and in
   both light and dark mode.
 - **FR-031**: Every page MUST be operable by keyboard alone, label every form field, and keep
-  visible focus; status and priority MUST NOT be conveyed by colour alone.
+  visible focus; status and priority MUST NOT be conveyed by colour alone (a status always shows
+  its icon and name).
 - **FR-032**: Dates and times MUST be displayed in the user's local time zone and in the format of
   the selected language, except where the Edge Cases define UTC behaviour.
 
@@ -467,6 +630,44 @@ user; apply a project filter and confirm every card and chart changes together.
   be replaced by the matching translated generic message for their kind (validation, permission,
   not found, conflict, rate limit, unavailable), keeping any field association.
 
+**Added 2026-12-07 (see Clarifications)**
+
+- **FR-039**: An unexpected error while rendering a page MUST show a friendly, translated "Something
+  went wrong" message with a retry action and a link to the dashboard, never raw error text;
+  signed-in pages MUST keep the app shell usable, and an error in the root layout MUST still show a
+  fixed bilingual message with a retry action.
+- **FR-040**: Every table MUST use one shared table component, and every paged list one shared
+  pager: server-side paging of 10 rows per page, "Page X of Y", Previous/Next and numbered page
+  links, no pager when one page holds everything, sortable column headers where the list supports
+  sorting, and horizontal scrolling on small screens.
+- **FR-041**: A project's Teams tab MUST list its non-archived teams (name, description, leader,
+  member count), each linking to a team page; Admins and the project's Project Manager MUST be able
+  to create a team (name, optional description, optional leader) there.
+- **FR-042**: The team page MUST show the team's details and its members with their open tasks and
+  estimated and logged time on the team; Admins and the project's Project Manager MUST be able to
+  edit and archive (with confirmation) the team; an archived team MUST be labelled and read-only.
+  Leaders MUST be chosen from active users with the Team Leader role who are not on another team
+  of the project.
+- **FR-043**: Admins, the project's Project Manager and the team's leader MUST be able to add a
+  member (Admins and the Project Manager from any active non-Admin user, the leader from the
+  project's members; never someone already on a team of the project). Only Admins and the project's
+  Project Manager MUST be able to remove a member; removal MUST be confirmed, MUST say that the
+  person also leaves the project (except the Project Manager), and, when the service refuses
+  because of open tasks, MUST list those tasks and offer to unassign them and remove the member.
+- **FR-044**: The app shell MUST show a notification bell with the unread count and a panel of the
+  newest notifications, where the user can open a notification's page (marking it read), and mark
+  one or all as read.
+- **FR-045**: New notifications MUST arrive without reloading: the bell, the related screens and a
+  short message update when one arrives. Connection failures MUST be retried in the background
+  without showing an error on the page, and session tokens MUST stay unreadable by scripts.
+- **FR-046**: Each task and project status MUST have one colour (light and dark shade) and one icon
+  used consistently in badges, the status distribution bar and status charts; the five task
+  statuses MUST be shown in workflow order, and the task split MUST be shown as one bar with a
+  legend giving each status's count and share.
+- **FR-047**: The profile photo upload MUST offer only `.png`, `.jpg`, `.jpeg` and `.webp` files,
+  MUST check extension, type and the 2 MB limit before uploading, and MUST show the service's
+  reason when it refuses a file.
+
 ### Key Entities
 
 The UI introduces no new stored data; it presents the spec 002 entities.
@@ -476,7 +677,11 @@ The UI introduces no new stored data; it presents the spec 002 entities.
 - **User (as shown)**: Display name, role, photo placeholder; used in headers, assignee pickers,
   member lists and comment authors.
 - **Project, Task, Comment, Task history entry, Time log, Dashboard figures**: As defined in spec
-  002, read from and saved to the service.
+  002, read from and saved to the service. Task status is one of five (New, ToDo, Active,
+  Resolved, Closed) since 2026-12-07.
+- **Team, Team member (as shown)**: Name, description, leader, member count; members with open
+  tasks and estimated/logged time on the team. A person is on at most one team per project.
+- **Notification (as shown)**: Title, message, time, read state and the page it links to.
 
 ## Success Criteria *(mandatory)*
 
@@ -514,7 +719,8 @@ The UI introduces no new stored data; it presents the spec 002 entities.
   service-side changes are configuration — the link base address used in emails points to this
   web app, and the web app's origin is allowed to call the service — and do not count as new
   capability. The service's own minimal built-in sign-in, registration and activation pages are
-  superseded by this web app's pages.
+  superseded by this web app's pages. (Core slice only: the 2026-12-07 amendments came with service
+  changes made under spec 002; see Clarifications.)
 - **Email link addresses**: The web app serves pages at the paths the service already uses in its
   emails: account activation / invitation (`activate`), password reset (`reset-password`), email
   confirmation (`confirm-email`, handled minimally: confirm and redirect), project (`projects/<id>`)
@@ -532,6 +738,10 @@ The UI introduces no new stored data; it presents the spec 002 entities.
   deactivate), team management screens (teams are shown only as filter values and task fields),
   notifications inbox and unread badge, profile/photo/email change and change-password, admin
   email settings, audit log, and editing project details other than status and archive.
+  *Amended 2026-12-07*: user administration (`/admin/users`), the profile page (`/profile`),
+  team management (User Story 8) and the notification bell (User Story 9) have since been built.
+  Still out of scope: admin email settings, audit log, a full-page notifications inbox, and
+  editing project details other than status and archive.
 - **Visual style**: The existing theme's colours, typography, cards and light/dark mode are kept
   as the visual base; template branding is already removed (step 1).
 - **Scope of time entries on task pages** follows spec 002 visibility: Members see their own

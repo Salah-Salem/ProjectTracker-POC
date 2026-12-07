@@ -155,7 +155,8 @@ project's `AGENTS.md`), spec 002's contract and data model, and the backend's co
     `/reset-password`, `/confirm-email`.
   - App routes: `/dashboard`, `/projects`, `/projects/new`, `/projects/[projectId]`,
     `/projects/[projectId]/tasks/new`, `/tasks/[taskId]`, `/tasks/[taskId]/edit`, `/my/tasks`,
-    `/my/available`, `/my/time`.
+    `/my/available`, `/my/time`. Added later: `/admin/users`, `/profile` and, on 2026-12-07,
+    `/teams/[teamId]` (the project page gains a `teams` tab).
   - `/` redirects to `/dashboard`.
   - List filters live in `searchParams` (FR-013).
   - Full map: [contracts/ui-routes.md](./contracts/ui-routes.md).
@@ -166,8 +167,9 @@ project's `AGENTS.md`), spec 002's contract and data model, and the backend's co
 - **Rationale**: The routes match the paths the service already emits, so no backend code
   changes.
 - **Config change** (configuration only):
-  - Local runs set `Email__AppBaseUrl=http://localhost:3000`. The current default
-    `http://localhost:5090` is the service itself.
+  - Local runs set `Email__AppBaseUrl=http://localhost:3000` (now also in
+    `appsettings.Development.json`). The default in `appsettings.json`,
+    `http://localhost:5112`, is the service itself.
   - No CORS change is needed (R2).
 
 ## R9. Charts and dashboard
@@ -179,6 +181,14 @@ project's `AGENTS.md`), spec 002's contract and data model, and the backend's co
   - Chart colours come from one validated palette that works in light and dark mode, per the
     `dataviz` skill, applied at implementation time.
   - Charts with no data render the empty state, not an empty chart.
+  - *Amended 2026-12-07*: the "tasks over time" chart (and its service endpoint) was removed. The
+    chart endpoints are `projects-by-status`, `tasks-by-status`, `tasks-by-priority`, `workload`,
+    `effort`, `overdue-by-project` (manager scopes) and `tasks-by-status`, `tasks-by-priority`,
+    `time-summary` (Member scope). Every chart has category and value axis titles
+    (`dashboard.charts.<key>.categoryAxis` / `.valueAxis`). The status charts colour each bar with
+    its status colour (R21). Only the value axis is number-formatted: on the horizontal Workload
+    chart ApexCharts swaps the axes, and formatting the category (people) axis as numbers printed
+    "NaN".
 - **Rationale**: Reusing the existing chart dependency avoids adding another.
 - **Alternatives**: Recharts or visx, which would mean a migration with no user-visible benefit
   in this slice.
@@ -195,6 +205,9 @@ project's `AGENTS.md`), spec 002's contract and data model, and the backend's co
 - **Add (runtime)**: `@tanstack/react-query`, `openapi-fetch`, `react-hook-form`, `zod`,
   `@hookform/resolvers`, `zustand` (R14), `next-intl` (R15) and
   `@fontsource-variable/noto-sans-arabic` (R17).
+- **Added later (2026-12-07)**: `primereact` 10 and `primeicons` 8 (R18), and
+  `@microsoft/signalr` 11 (R19). Lists are still paged and sorted by the service; the table
+  component replaces the plain semantic tables.
 - **Add (dev)**: `openapi-typescript`, `vitest`, `@vitejs/plugin-react`, `vite-tsconfig-paths`,
   `jsdom`, `@testing-library/react`, `@testing-library/user-event`,
   `@testing-library/jest-dom`, `msw`, `@playwright/test`, `@tanstack/react-query-devtools`.
@@ -316,7 +329,10 @@ project's `AGENTS.md`), spec 002's contract and data model, and the backend's co
   `useRef` or `useState` for one instance), and read through typed hooks (`useUiStore(selector)`).
   This means no module-level store is shared between server requests during SSR. Persisted
   slices rehydrate on the client. A tiny inline script in `<head>` applies the persisted theme
-  class before the first paint, to avoid a flash.
+  class before the first paint, to avoid a flash. Because `persist` writes on every `set()`, the
+  `ui` store ignores storage writes until rehydration has finished; otherwise a `set()` made before
+  `StoreProvider` rehydrates (for example `MobileNav` closing itself on mount) would overwrite the
+  saved preferences with the defaults.
 - **Rationale**: Zustand is small, needs no boilerplate, and its selector-based subscriptions
   avoid re-rendering the shell. The strict ownership table prevents the common bug where server
   data is copied into a client store and goes stale.
@@ -344,7 +360,8 @@ project's `AGENTS.md`), spec 002's contract and data model, and the backend's co
     SC-012. `proxy.ts` never redirects for language.
   - **Messages**: `messages/en.json` and `messages/ar.json`, with namespaces `common`, `nav`,
     `auth`, `projects`, `tasks`, `myWork`, `time`, `dashboard`, `errors`, `validation`
-    and `enums`. The `enums` namespace covers role, project status, task status, priority and
+    and `enums` (later also `teams`, `notifications`, `users` and `profile`; the error-boundary
+    texts live in `errors.errorPage`). The `enums` namespace covers role, project status, task status, priority and
     history kind, and chart labels whose values are enum names. ICU plurals and arguments are
     used, for example `{count, plural, …}`.
   - **Type safety**: `en.json` is the source of truth. A unit test asserts that `ar.json` has
@@ -407,6 +424,112 @@ project's `AGENTS.md`), spec 002's contract and data model, and the backend's co
     `Fonts.tsx` with plain CSS `@font-face` imports.
 - **Rationale**: DM Sans has no Arabic glyphs. Noto Sans Arabic pairs well with it and is
   OFL-licensed (add it to THIRD-PARTY-NOTICES.md).
+
+## R18. Shared table and pager: PrimeReact 10, unstyled (2026-12-07)
+
+- **Decision**: Use **PrimeReact 10** (MIT) in **unstyled** mode with pass-through (`pt`) Tailwind
+  classes for the shared building blocks only:
+  - `components/ui/DataTable.tsx` wraps PrimeReact `DataTable`/`Column`: typed columns (`id`,
+    `header`, `cell`, `align`, `sortable`, `srOnlyHeader`), `dataKey`, an accessible `label`,
+    optional `dense` rows, server-side sort (header click cycles ascending → descending → none,
+    with `aria-sort`) and optional server-side `pagination`. Wide tables scroll horizontally.
+  - `components/ui/Pagination.tsx` wraps PrimeReact `Paginator`: "Page X of Y", Previous/Next
+    (chevrons mirrored in RTL), up to 5 numbered page links (hidden below `sm`, `aria-current` on
+    the current page); it renders nothing when there is only one page.
+  - `StatusBadge` uses `Tag` and `StatusDistribution` uses `MeterGroup` (R21).
+  They replaced the hand-made tables and pagers in the project list, project tasks, my tasks,
+  available tasks, my time, users and the team member table. Lists request 10 rows per page.
+- **Rationale**: One component gives every list the same sorting, paging and accessibility. MIT
+  licence, React 19 support, and unstyled mode keeps the app's own tokens, dark mode and logical
+  (RTL-safe) utilities, so nothing looks like a third-party theme.
+- **Alternatives**: Keeping hand-made tables (they had drifted apart per screen); PrimeReact with
+  a styled theme (clashes with the Tailwind tokens and dark mode); `@tanstack/react-table`
+  (headless, so pager and markup would still be hand-built; removed in R10).
+
+## R19. Real-time notifications: SignalR over a same-origin rewrite with cookie auth (2026-12-07)
+
+- **Decision**: The `NotificationBell` in the app header uses `@microsoft/signalr`:
+  - **One socket per tab**, shared by all subscribers and reference-counted with a 1 s grace
+    period (React StrictMode double mounts reuse it). WebSockets only with `skipNegotiation`, so
+    the browser makes exactly one long-lived request.
+  - **Path**: `/bff/hubs/notifications`, a Next.js `rewrites()` entry to
+    `{PT_API_BASE_URL}/hubs/notifications`, so the socket goes straight to the service hub. A BFF
+    route handler proxy was tried first and removed: route handlers cannot carry a WebSocket
+    upgrade. Rewrites are fixed at build time, so `PT_API_BASE_URL` must be set for `next build`.
+  - **Auth**: the handshake carries the httpOnly `pt_at` cookie, which the service accepts as the
+    bearer token on `/hubs/*` only and only from an allowed `Origin` (`Realtime:AllowedOrigins`,
+    default the origin of `Email:AppBaseUrl`). No token reaches scripts or the URL.
+  - **Session**: before every connect and reconnect, `accessTokenFactory` calls
+    `POST /bff/auth/session`, which validates `pt_at` against `/api/auth/me` and refreshes it when
+    missing or rejected. A session-ended answer stops reconnecting; the unread-count query then
+    gets the same 401 and the normal session-ended flow signs the user out.
+  - **Failures**: automatic reconnect with delays 0, 2, 5, 10, 30, 60 s (capped, never giving up)
+    plus a restart loop when `start()` fails ("Failed to start the connection") or the socket
+    closes. SignalR logging goes through a custom logger that only emits `console.warn` in
+    development, so expected failures never surface as page errors.
+  - **On a push** (`NotificationReceived`): invalidate the inbox and the related task/project
+    caches (data-model §7) and show an info toast. On (re)connect, refetch the inbox to catch up.
+    The unread count also polls every 5 minutes in case the socket is down.
+- **Rationale**: Keeps FR-006 (no tokens in scripts) without a CORS change, and avoids polling
+  load. A rewrite is the only Next.js mechanism that proxies a WebSocket upgrade.
+- **Alternatives**: Access token in the query string (exposes the token in logs); a custom Node
+  server to proxy upgrades (gives up `next start`); polling only (laggy, more requests);
+  Server-Sent Events through a route handler (holds a server function open per tab).
+
+## R20. Error boundaries (2026-12-07)
+
+- **Decision**: `app/(app)/error.tsx` and `app/(public)/error.tsx` render the shared
+  `components/errors/ErrorFallback.tsx`: a translated "Something went wrong" heading and body
+  (`errors.errorPage`), the error `digest` as a reference when present, "Try again" (the
+  boundary's retry) and "Go to the dashboard". In the `(app)` group the shell (navigation, bell,
+  user menu) stays usable. `app/global-error.tsx` replaces the root layout, so it has no intl
+  provider: its text is fixed and bilingual (English and Arabic). Errors are logged with
+  `console.error`; raw error text is never rendered.
+- **Rationale**: FR-039 and SC-005 ("no raw error codes or blank page") also for render-time
+  errors that `QueryState` cannot catch.
+- **Alternatives**: A single root boundary (would drop the shell for every error); a
+  third-party error-boundary package (Next's file convention already covers it).
+
+## R21. Status theme and validated palette (2026-12-07)
+
+- **Decision**: With the service's five-status task workflow (New, ToDo, Active, Resolved,
+  Closed), statuses are no longer grouped. `src/lib/status-theme.ts` is the single source of each
+  status's colour (light and dark) and icon (data-model §4 "Status look"); the root layout emits
+  them as CSS variables for `:root` and `html.dark`, and charts take the hex for the current mode.
+  - **Palette**: New violet `#6a4ce2`/`#9887ef`, ToDo orange `#f47230`/`#e76624`, Active blue
+    `#257de0`/`#338ced`, Resolved green `#008a17`/`#0aac23`, Closed magenta `#d6457f`/`#e24d8b`.
+    Checked with the `dataviz` skill's palette validator, in workflow order (neighbours touch in
+    the distribution bar), against the light card `#ffffff` and dark card `#111c44`: lightness
+    band, chroma floor, colour-blind and normal-vision separation pass in both modes. Light ToDo
+    orange is below 3:1 on white, which the rules allow only with visible labels or a table view;
+    every status view has both.
+  - Project statuses reuse the task look for New, Active, Resolved and Closed; OnHold amber
+    `#b07800`/`#d28e05`, Archived gray `#6b7280`/`#9ca3af`.
+  - `StatusBadge` (PrimeReact `Tag`, unstyled): icon in the status colour, a 14% tint background
+    and 45% border, the translated name in the normal text colour — never colour alone.
+  - `StatusDistribution` (PrimeReact `MeterGroup`, unstyled): one bar of status-coloured segments
+    in workflow order (sized by count), with a legend giving icon, name, count and share for every
+    status. It replaces the old grouped breakdown (which showed Blocked separately) on the
+    dashboard Tasks card and the project overview.
+- **Rationale**: A status looks the same on every page, light and dark, and remains readable
+  without colour (FR-031, FR-046).
+- **Alternatives**: Per-component colour maps (drift); the generic chart palette for statuses
+  (status colours would change with series order).
+
+## R22. Assignee and team-member pickers (2026-12-07)
+
+- **Decision**: Admins and the project's PM pick assignees, team members and team leaders from
+  `GET /api/users/assignable` (active non-Admin users; query key `['users', 'assignable']`, 60 s
+  stale time); the service adds someone outside the project to it. Until that list loads, the
+  project's members stand in. Team Leaders pick from their team's members (assignees) or the
+  project's members (team members). The client removes Admins and, for team membership and
+  leaders, anyone already on another team of the project (one team per project). Removing a team
+  member is Admin/PM-only; the service's 409 may carry an `openTasks` extension member, which
+  `ApiError` exposes and the dialog lists before offering `?openTasks=unassign`.
+- **Rationale**: Mirrors the service rules so the UI only offers choices the service accepts
+  (FR-028); the service stays authoritative.
+- **Alternatives**: Listing only project members (cannot staff a project from the UI); listing all
+  users with `/api/users` (Admin-only endpoint).
 
 ## Follow-ups (not in this slice)
 

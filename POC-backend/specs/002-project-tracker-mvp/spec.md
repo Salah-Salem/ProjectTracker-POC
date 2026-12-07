@@ -30,6 +30,46 @@ scoped to its §15 MVP.
   password (single use, 72 h), and is then sent to the sign-in page. Self-registered accounts get
   the Member role. Admins can still create accounts by invitation.
 
+### Session 2026-12-06
+
+- Q: Who can be assigned a task or added to a team, and must they already be in the project? →
+  A: Admins and the project's Project Manager may pick any active user (a picker lists active
+  non-Admin users); someone outside the project joins it in the same action (notified as a new
+  project member). A team leader outside the project joins the project and the team the same way.
+  Team Leaders can assign only members of the task's team and can add only existing project
+  members to their own team. Inactive users are always refused.
+- Q: Must notifications wait for a refresh? → A: No (supersedes the "load or refresh" assumption):
+  every stored notification is also pushed in real time to the recipient's open sessions once the
+  change is committed; the stored notification stays the source of truth and the inbox catches up
+  if a push is missed.
+- Q: Who is notified of a new comment? → A: The assignee and reporter, plus the Team Leader of the
+  task's team and the Team Leaders of the commenter's teams in that project — never the author.
+- Q: Is the "tasks created and completed over time" chart kept? → A: No, it is removed.
+- Q: What does each role's dashboard cover? → A: Admin: the whole system; Project Manager: the
+  projects they manage plus tasks assigned to them anywhere; Team Leader: their teams' tasks plus
+  their own; Member: their own tasks. Every role also sees the projects they work on (membership or
+  an assigned task), their own upcoming deadlines (open tasks due in the next 7 days) and the time
+  they logged themselves in the date range.
+
+### Session 2026-12-07
+
+- Q: Can a user be on several teams of one project? → A: No (supersedes "multiple teams within a
+  project"): at most one non-archived team per project, team leaders included; teams in different
+  projects are fine.
+- Q: What does removing a team member do? → A: It also removes them from the team's project, so only
+  Admins and the project's Project Manager may do it. Open assigned tasks in the project block the
+  removal (the refusal lists them) unless the caller asks to unassign them. The project's own
+  Project Manager only leaves the team.
+- Q: What are the profile photo rules? → A: The file name must end in .png, .jpg, .jpeg or .webp
+  (any case), the content must really be that image type, the file must not be empty and must be at
+  most 2 MB.
+- Q: Which task statuses exist? → A: Five (supersedes the eight-status list): New, To Do, Active,
+  Resolved, Closed. In Progress became Active; In Review, Blocked and Reopened are retired and
+  existing tasks and history in them become Active. Workflow: New → To Do/Active; To Do → Active;
+  Active → To Do/Resolved; Resolved → Closed/Active (reopen); Closed → Active (reopen). Admins and
+  the project's Project Manager can still force Closed. There is no status grouping any more: cards
+  and charts count each status separately (no Blocked counter).
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Admin sets up people and projects (Priority: P1)
@@ -70,14 +110,15 @@ project, while a non-Admin attempting to create a project is refused.
 
 A Project Manager adds members to their project, creates teams inside it, assigns a Team Leader
 to each team, and adds or removes team members. Managers can act only on projects assigned to
-them.
+them. Team Leaders can add existing project members to their own team.
 
 **Why this priority**: Task assignment rules depend on project and team membership, so teams
 must exist before work can be assigned.
 
 **Independent Test**: As a Project Manager, add three users to the project, create a team, make
-one of them Team Leader and add another as a member; confirm duplicates are refused, a
-non-project user cannot join the team, and a different manager cannot modify this project.
+one of them Team Leader and add another as a member; confirm duplicates and a second team in the
+same project are refused, a Team Leader cannot add a non-project user, a user the manager adds
+from outside joins the project, and a different manager cannot modify this project.
 
 **Acceptance Scenarios**:
 
@@ -85,17 +126,24 @@ non-project user cannot join the team, and a different manager cannot modify thi
    project, **Then** that user becomes a project member and is notified.
 2. **Given** a project member, **When** the manager creates team "Frontend" with that member as
    Team Leader, **Then** the team exists within WEB with that leader.
-3. **Given** a user who is not a member of WEB, **When** the manager tries to add them to a WEB
-   team or make them Team Leader, **Then** the request is refused.
-4. **Given** a user already in team "Frontend", **When** they are added again, **Then** the
-   duplicate is refused.
+3. **Given** an active user who is not a member of WEB, **When** the manager (or an Admin) adds
+   them to a WEB team or makes them Team Leader, **Then** they join WEB and the team in the same
+   action and are notified; **When** a Team Leader tries to add them, **Then** the request is
+   refused. A Team Leader must have the Team Leader role.
+4. **Given** a user already in team "Frontend", **When** they are added again, or added to
+   (or made leader of) another non-archived team of WEB, **Then** the request is refused; teams
+   in other projects are not affected.
 5. **Given** a Project Manager not assigned to WEB, **When** they try to change WEB's details,
    members or teams, **Then** the request is refused.
 6. **Given** a project member with open assigned tasks, **When** the manager removes them from
    the project, **Then** the system requires the tasks to be reassigned or explicitly left
    unassigned first, and the user's past task and time records are kept.
-7. **Given** a Team Leader, **When** they add or remove members of their own team (from existing
-   project members), **Then** the change succeeds; changes to other teams are refused.
+7. **Given** a Team Leader, **When** they add existing project members to their own team, **Then**
+   the change succeeds; changes to other teams, and removing team members, are refused.
+8. **Given** a team member of WEB, **When** an Admin or the manager removes them from the team,
+   **Then** they are also removed from WEB (with the same open-task rule as scenario 6: the refusal
+   lists their open tasks unless the caller chooses to unassign them); the project's own Project
+   Manager only leaves the team.
 
 ---
 
@@ -109,7 +157,7 @@ change is recorded in the task's history.
 tool.
 
 **Independent Test**: As a Project Manager create a task, assign it to a project member, and
-move it New → In Progress → Resolved → Closed; confirm the history lists each change, that a
+move it New → Active → Resolved → Closed; confirm the history lists each change, that a
 Team Leader cannot assign outside their team, and that Closed cannot be reached without Resolved.
 
 **Acceptance Scenarios**:
@@ -120,14 +168,17 @@ Team Leader cannot assign outside their team, and that Closed cannot be reached 
    assignee is set, the assignee is notified in-app, and an assignment email is sent.
 3. **Given** a Team Leader of "Frontend", **When** they assign a task to a user outside
    "Frontend", **Then** the request is refused.
-4. **Given** any user, **When** they try to assign a task to someone who is not an active member
-   of the task's project, **Then** the request is refused.
+4. **Given** a Team Leader, **When** they try to assign a task to someone who is not an active
+   member of the task's project, **Then** the request is refused; **Given** an Admin or the
+   project's Project Manager, **When** they assign an active user outside the project, **Then**
+   that user joins the project in the same action (and is notified); an inactive assignee is
+   always refused.
 5. **Given** a task, **When** its status changes, **Then** a history entry records old status,
    new status, who changed it and when.
 6. **Given** a task that is not Resolved, **When** a non-Admin sets it to Closed, **Then** the
    change is refused; an Admin or the project's Project Manager may override.
-7. **Given** a Resolved or Closed task, **When** it is Reopened, **Then** its earlier resolution
-   remains visible in its history.
+7. **Given** a Resolved or Closed task, **When** it is reopened (moved back to Active), **Then**
+   its resolution date is cleared and its earlier resolution remains visible in its history.
 8. **Given** a project's task list, **When** a user filters by team, assignee, status, priority
    or due date, sorts, or searches by title or key, **Then** only matching tasks they are allowed
    to see are returned, a page at a time.
@@ -145,7 +196,7 @@ self-assignment, update the status of tasks assigned to them, and comment on tas
 manager overhead, but managers can already assign work via Story 3.
 
 **Independent Test**: As a Member, open the available-tasks list, self-assign an eligible task,
-move it to In Progress, add a comment; confirm a task not open for self-assignment and a task
+move it to Active, add a comment; confirm a task not open for self-assignment and a task
 in another project cannot be taken, and that the Member cannot change another person's task.
 
 **Acceptance Scenarios**:
@@ -160,7 +211,8 @@ in another project cannot be taken, and that the Member cannot change another pe
    **Then** the change is saved and recorded in history; on tasks not assigned to them, status
    changes are refused.
 5. **Given** a task the Member can see, **When** they add a comment, **Then** the comment is
-   saved with author and time, and the assignee and reporter are notified (except the author).
+   saved with author and time, and the assignee, the reporter, the Team Leader of the task's team
+   and the Team Leaders of the author's teams in that project are notified (except the author).
 6. **Given** a comment the Member wrote, **When** they edit or delete it within 15 minutes,
    **Then** the change succeeds; afterwards it is refused. Admins and the project's Project
    Manager can remove any comment.
@@ -232,6 +284,9 @@ email was delivered (or recorded as pending with retry after a delivery failure)
    reminder runs, **Then** the assignee receives one reminder notification per task per day.
 6. **Given** an Admin, **When** they disable a non-essential email category, **Then** those
    emails stop; assignment and password-reset emails cannot be disabled.
+7. **Given** a signed-in user with the app open, **When** a notification is stored for them,
+   **Then** it is pushed to every open session of theirs as soon as the change is committed,
+   without a refresh; a missed push is recovered from the notification list.
 
 ---
 
@@ -262,8 +317,10 @@ be reused or used after it expires, and that the profile edit changes only the u
    role or account status.
 6. **Given** a user changing their email address, **When** they submit it, **Then** the new
    address becomes the sign-in email only after it is confirmed via a link sent to it.
-7. **Given** a profile photo upload, **When** the file is not an accepted image type or exceeds
-   2 MB, **Then** it is refused.
+7. **Given** a profile photo upload, **When** the file name does not end in .png, .jpg, .jpeg or
+   .webp (any case), the content is not a PNG, JPEG or WebP image, the content does not match the
+   extension, the file is empty, or it exceeds 2 MB, **Then** it is refused with a message naming
+   the problem.
 8. **Given** an Admin creates an account, **When** it is saved, **Then** the new user receives an
    invitation email with a single-use link valid for 72 hours to set their password, which also
    confirms their email, and an Admin can resend an expired invitation.
@@ -278,8 +335,9 @@ be reused or used after it expires, and that the profile edit changes only the u
 ### User Story 8 - Role-aware dashboard (Priority: P3)
 
 Each user sees a dashboard with summary cards and charts covering only the data they may access:
-system-wide for Admins, assigned projects for Project Managers, team/project scope for Team
-Leaders, and personal work for Members.
+system-wide for Admins, managed projects (plus their own tasks) for Project Managers, their
+teams' tasks (plus their own) for Team Leaders, and personal work for Members. Every role also
+gets a personal panel with their own upcoming deadlines and logged time.
 
 **Why this priority**: Valuable for oversight, but it summarizes data produced by Stories 1–5.
 
@@ -290,20 +348,24 @@ tasks, deadlines and time; confirm filters narrow every card and chart consisten
 **Acceptance Scenarios**:
 
 1. **Given** an Admin, **When** they open the dashboard, **Then** they see counts of projects
-   (total, New, Active, Resolved, Closed) and tasks (total, New, Active, Resolved, Closed,
+   (total, New, Active, Resolved, Closed) and tasks (total, New, To Do, Active, Resolved, Closed,
    overdue, assigned to me) across all non-archived projects.
 2. **Given** a Project Manager, **When** they open the dashboard, **Then** every number and chart
-   reflects only their assigned projects.
+   reflects only the projects they manage plus tasks assigned to them in other projects (and the
+   projects they work on).
 3. **Given** a Member, **When** they open the dashboard, **Then** they see their own tasks,
    upcoming deadlines, recent activity and logged time only.
 4. **Given** any user, **When** they view charts, **Then** they see projects by status, tasks by
-   status, tasks by priority, tasks created and completed over time, workload by member,
-   estimated vs. logged effort, and overdue tasks by project, all within their scope.
+   status, tasks by priority, workload by member, estimated vs. logged effort, and overdue tasks
+   by project, all within their scope.
 5. **Given** filters for date range, project, team, assignee, status and priority, **When**
    applied, **Then** all cards and charts update consistently.
-6. **Given** the status grouping rule (New = New + To Do; Active = In Progress + In Review +
-   Blocked; Resolved; Closed), **When** any card or chart counts tasks, **Then** it uses this
-   grouping, with Blocked also shown separately.
+6. **Given** any card or chart that counts tasks by status, **When** it is shown, **Then** each of
+   the five statuses is counted separately in workflow order (New, To Do, Active, Resolved,
+   Closed); there is no grouping and no separate Blocked count.
+7. **Given** any role, **When** they open the dashboard, **Then** the upcoming deadlines list shows
+   their own open tasks due in the next 7 days and the logged-time figure shows only time they
+   logged themselves in the date range.
 
 ---
 
@@ -317,6 +379,15 @@ tasks, deadlines and time; confirm filters narrow every card and chart consisten
   projects are read-only and excluded from dashboard totals.
 - A Team Leader removed from the project: the team keeps no leader until a new one is assigned.
 - A user removed from a project keeps their historical tasks, comments and time logs.
+- A user removed from a team is removed from the project too (except the project's own Project
+  Manager, who only leaves the team); the removal is refused while they have open assigned tasks
+  in the project unless the caller chooses to unassign them.
+- A user already on one team of a project cannot join or lead a second team of that project until
+  they leave the first.
+- Tasks or history recorded under a retired status (In Review, Blocked, Reopened) are shown as
+  Active after the upgrade; a history entry that would read Active → Active is dropped.
+- A real-time push that fails or finds no open session is ignored; the stored notification is
+  still listed and counted as unread.
 - Two users edit the same task or project at the same time: the second save is refused with a
   conflict message instead of silently overwriting.
 - Requests for resources outside the user's scope return "not found" rather than revealing that
@@ -352,7 +423,9 @@ tasks, deadlines and time; confirm filters narrow every card and chart consisten
   membership, and by record ownership; where a role permission and a resource rule conflict,
   the more restrictive rule applies (README §3.2 matrix is the baseline).
 - **FR-009**: Users MUST be able to edit their own profile fields (first/last/display name, phone,
-  photo, job title, preferred language, notification preferences).
+  photo, job title, preferred language, notification preferences). A profile photo MUST have a
+  .png, .jpg, .jpeg or .webp file name (any case), content whose signature is that image type,
+  be non-empty and be at most 2 MB.
 
 **Projects and teams**
 
@@ -367,11 +440,18 @@ tasks, deadlines and time; confirm filters narrow every card and chart consisten
 - **FR-013**: Projects with tasks, time logs or audit history MUST NOT be deleted; they are
   archived.
 - **FR-014**: A project MUST be able to contain multiple teams; each team belongs to one project
-  and has at most one Team Leader, who must be a project member.
-- **FR-015**: Only project members MUST be able to join a project's teams; duplicate project or
-  team membership MUST be refused. A user may belong to multiple projects and multiple teams.
+  and has at most one Team Leader, who must be an active user with the Team Leader role and
+  becomes a project member (joining the project if needed) and a member of that team.
+- **FR-015**: Only project members MUST be able to join a project's teams; when an Admin or the
+  project's Project Manager adds an active user from outside the project, that user joins the
+  project in the same action, while Team Leaders may add only existing project members to their own
+  team. Duplicate project or team membership MUST be refused. A user may belong to multiple
+  projects but to at most one non-archived team per project.
 - **FR-016**: Removing a user from a project MUST keep their history and MUST require handling
-  of their open assigned tasks (reassign or explicitly unassign).
+  of their open assigned tasks (reassign or explicitly unassign). Removing a user from a team MUST
+  be limited to Admins and the project's Project Manager and MUST also remove them from the project
+  under the same open-task rule, except for the project's own Project Manager, who only leaves the
+  team.
 
 **Tasks**
 
@@ -381,15 +461,18 @@ tasks, deadlines and time; confirm filters narrow every card and chart consisten
   self-assignment" flag.
 - **FR-018**: Admins, the project's Project Manager, and Team Leaders (within their team) MUST be
   able to create, edit and archive tasks; Members MUST NOT.
-- **FR-019**: A task assignee MUST be an active member of the task's project; Team Leaders MUST
-  only assign to members of their own team.
+- **FR-019**: A task assignee MUST be an active user who is (or, when assigned by an Admin or the
+  project's Project Manager, becomes in the same action) an active member of the task's project;
+  Team Leaders MUST only assign to members of their own team.
 - **FR-020**: Members MUST be able to self-assign only unassigned tasks open for self-assignment
   in projects they belong to; concurrent self-assignment MUST result in exactly one assignee.
-- **FR-021**: Task statuses MUST be fixed: New, To Do, In Progress, In Review, Blocked, Resolved,
-  Closed, Reopened. Closed MUST require Resolved first, unless overridden by an Admin or the
-  project's Project Manager. Members MAY change status only on tasks assigned to them.
+- **FR-021**: Task statuses MUST be fixed: New, To Do, Active, Resolved, Closed, with transitions
+  New → To Do/Active; To Do → Active; Active → To Do/Resolved; Resolved → Closed/Active (reopen);
+  Closed → Active (reopen). Closed MUST require Resolved first, unless overridden by an Admin or
+  the project's Project Manager. Members MAY change status only on tasks assigned to them. Open
+  statuses are New, To Do and Active.
 - **FR-022**: Every status change MUST be stored in task history (old, new, who, when, optional
-  note); reopening MUST preserve earlier resolution history.
+  note); reopening MUST clear the resolution date and preserve earlier resolution history.
 - **FR-023**: Task lists MUST support paging, filtering (team, assignee, status, priority, due
   date range), sorting, and search by title or key.
 - **FR-024**: Every active project member MUST be able to see all non-archived tasks of that
@@ -411,7 +494,9 @@ tasks, deadlines and time; confirm filters narrow every card and chart consisten
 **Notifications and email**
 
 - **FR-030**: System MUST create in-app notifications for the events in Story 6 scenario 1 and for
-  due-soon/overdue tasks (at most once per task per day), never notifying the actor.
+  due-soon/overdue tasks (at most once per task per day), never notifying the actor. New-comment
+  recipients are the assignee, the reporter, the Team Leader of the task's team and the Team
+  Leaders of the commenter's teams in the project.
 - **FR-031**: Users MUST be able to list notifications (paged, newest first), see an unread
   count, open the related item, and mark one or all as read.
 - **FR-032**: System MUST send emails for task assignment, task reassignment (new assignee) and
@@ -426,8 +511,9 @@ tasks, deadlines and time; confirm filters narrow every card and chart consisten
 **Dashboard and audit**
 
 - **FR-035**: System MUST provide role-scoped dashboards with the summary cards and charts in
-  Story 8, using the status grouping in Story 8 scenario 6, excluding archived records, and
-  supporting date range, project, team, assignee, status and priority filters.
+  Story 8, counting each task status separately (Story 8 scenario 6), excluding archived records,
+  and supporting date range, project, team, assignee, status and priority filters. Every role's
+  summary MUST include the caller's own upcoming deadlines and own logged time (Story 8 scenario 7).
 - **FR-036**: System MUST keep an audit trail (actor, action, record, time, changed values) for
   administrative actions, role/status changes, project status changes, membership changes and
   time-log corrections, visible to Admins.
@@ -438,6 +524,14 @@ tasks, deadlines and time; confirm filters narrow every card and chart consisten
   out of scope. Dashboard "charts" are delivered as chart-ready aggregated data (labels and
   values), computed by the service rather than by clients.
 
+**Post-MVP amendments (2026-12-06/07)**
+
+- **FR-039**: System MUST push each stored in-app notification in real time to the recipient's
+  open authenticated sessions only after the triggering change is committed; push failures MUST
+  NOT fail the business action, and the stored notification remains the source of truth.
+- **FR-040**: Admins and Project Managers MUST be able to list the users they can pick as
+  assignees or team members (active, non-Admin users, with their role).
+
 ### Key Entities
 
 - **User**: A person with one system role, profile details, active/inactive status,
@@ -445,8 +539,10 @@ tasks, deadlines and time; confirm filters narrow every card and chart consisten
 - **Project**: Unique key, name, dates, status, priority, Project Manager, creator, archived flag.
 - **Project Membership**: Links a user to a project, with who added them and when; active flag.
 - **Team**: Belongs to one project; name, description, optional Team Leader, archived flag.
-- **Team Membership**: Links a project member to a team; unique per team.
-- **Task**: Belongs to one project, optional team; key, title, status, priority, dates,
+- **Team Membership**: Links a project member to a team; unique per team, and at most one active
+  non-archived team per user per project.
+- **Task**: Belongs to one project, optional team; key, title, status (New, To Do, Active,
+  Resolved, Closed), priority, dates,
   estimate, assignee, reporter, labels, self-assignment flag, archived flag.
 - **Task Status History**: Old/new status, who, when, optional note.
 - **Comment**: Text on a task with author and timestamps; soft-deletable.
@@ -488,12 +584,14 @@ tasks, deadlines and time; confirm filters narrow every card and chart consisten
   workflows, real-time chat, multi-factor authentication, advanced automation, and IP-address
   capture in audit records.
 - One assignee per task and fixed task statuses (README §17 recommended defaults).
-- Users can belong to multiple projects and multiple teams within a project (README §17 Q3, Q4).
-- Notifications appear when the user loads or refreshes; instant push delivery is not required
-  for the MVP (README §17 Q9).
+- Users can belong to multiple projects (README §17 Q3) but, since 2026-12-07, to at most one
+  team per project (supersedes the original README §17 Q4 default of multiple teams).
+- Notifications are stored and also pushed in real time to open sessions (since 2026-12-06;
+  originally deferred per README §17 Q9); clients still load the list on start or reconnect.
 - Correction windows and limits are fixed defaults for the MVP: comment edit 15 minutes, time-log
   correction 7 days, max 1,440 minutes per entry, reset link 60 minutes, lockout 5 attempts / 15
-  minutes, profile photo ≤ 2 MB (JPEG, PNG, WebP).
+  minutes, profile photo ≤ 2 MB (.png/.jpg/.jpeg/.webp name with matching PNG, JPEG or WebP
+  content).
 - Admins see every project regardless of membership; "not found" is returned for out-of-scope
   resources to avoid revealing their existence.
 - The email provider, hosting environment and specific technologies (README §1.2, §8, §17 Q2,

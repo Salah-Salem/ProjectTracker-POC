@@ -35,18 +35,23 @@ send it as `Authorization: Bearer <token>`.
 | 3 | US1 | `POST /api/projects` key `WEB` with that PM; repeat with key `web` | 201 status New; 409 duplicate key |
 | 4 | US1 | As PM, `POST /api/projects` | 403 |
 | 5 | US2 | As Admin create 3 Members + 1 TeamLeader; as PM `POST /api/projects/{id}/members` for each; `POST /api/projects/{id}/teams` with the leader | 201s; team lists the leader as member |
-| 6 | US2 | Add a non-member to the team | 409 |
+| 6 | US2 | As the TeamLeader add a non-member to their team; as PM add an outside active user to the team; add that user to a second team of WEB | 409; 201 and the user is now a project member; 409 (one team per project) |
+| 6a | US2 | `GET /api/users/assignable` as PM, then as Member | 200 active non-Admin users with roles; 403 |
+| 6b | US2 | As PM `DELETE /api/teams/{teamId}/members/{userId}` for a user with an open task; repeat with `?openTasks=unassign`; try the delete as the TeamLeader | 409 with `openTasks` listing the task; 204 and the user is gone from `GET /api/projects/{id}/members`; 403 |
 | 7 | US3 | As PM `POST /api/projects/{id}/tasks` with an assignee | 201 key `WEB-1`; assignee has 1 unread notification; assignment `.eml` appears within ~10 s |
-| 8 | US3 | `PATCH /api/tasks/{id}/status` New→InProgress→Resolved→Closed; then `GET /history` | Each 200; history shows 3 transitions |
+| 8 | US3 | `PATCH /api/tasks/{id}/status` New→Active→Resolved→Closed; then Closed→Active (reopen); then `GET /history` | Each 200; history shows 4 transitions; `resolvedAt` cleared after reopen |
+| 8a | US3 | As PM assign a task to an active user outside the project | 200; user appears in project members with a `ProjectMemberAdded` notification |
 | 9 | US3 | As TeamLeader assign a task to a user outside their team | 403 |
 | 10 | US4 | Create a task with `allowSelfAssignment=true`; as Member `POST /api/tasks/{id}/self-assign`; repeat as another Member | 200; 409 |
 | 11 | US4 | As a Member of another project `GET /api/tasks/{id}` | 404 |
 | 12 | US5 | As Member `POST /api/tasks/{id}/time-logs` 90 min today; then 0 min; then tomorrow | 201 and task `loggedMinutes` = 90; 400; 400 |
 | 13 | US6 | As assignee `GET /api/notifications/unread-count`, then `PATCH /api/notifications/read-all` | count ≥ 1, then 0 |
+| 13a | US6 | Connect a SignalR client to `/hubs/notifications` with the assignee's bearer token (anonymous attempt first), then assign them another task | anonymous connection refused; `NotificationReceived` arrives with the stored notification |
 | 14 | US7 | `POST /api/auth/forgot-password` for an existing and a made-up email; use the reset link twice | identical 202s; 204 then 400 |
 | 15 | US7 | 5 bad passwords then the correct one | 401 (locked for 15 min) |
+| 15b | US7 | `PUT /api/users/me/photo` with `me.PNG` (real PNG), `me.gif`, `me.webp` containing PNG bytes, an empty file, a 3 MB PNG | 204; then 400 on `file` for each of the others |
 | 15a | US7 | Open `/register`, submit name + new email; open the activation `.eml` link (`/activate?...`), set a password | 202; activation page; redirected to `/login?activated=1`; sign-in works, role Member |
-| 16 | US8 | `GET /api/dashboard/summary` as Admin, PM and Member | Admin counts all projects; PM only WEB; Member scope `Personal` |
+| 16 | US8 | `GET /api/dashboard/summary` as Admin, PM and Member; `GET /api/dashboard/tasks-by-status` | Admin counts all projects; PM only WEB (plus own tasks elsewhere); Member scope `Personal`; task card has `toDo` and no `blocked`; chart labels `New, ToDo, Active, Resolved, Closed` |
 | 17 | — | `GET /health`; `GET /openapi/v1.json` | `Healthy`; document lists every path in the contract |
 
 ## Resilience check (SC-007)

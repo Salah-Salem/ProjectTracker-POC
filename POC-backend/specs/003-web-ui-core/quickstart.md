@@ -19,21 +19,27 @@ This guide checks that the finished feature works. References:
 ```powershell
 cd POC-backend
 $env:Email__AppBaseUrl = "http://localhost:3000"   # emailed links open the web app
-dotnet run --project src/ProjectTracker.Api --urls http://localhost:5090
+dotnet run --project src/ProjectTracker.Api --urls http://localhost:5112
 ```
 
 No CORS change is needed: the browser only talks to the web app, and the web app's BFF calls the
-service.
+service. The notification WebSocket reaches the service through the web app's
+`/bff/hubs/notifications` rewrite; the service accepts it from the origins in
+`Realtime:AllowedOrigins` (`http://localhost:3000` in `appsettings.Development.json`, otherwise
+the origin of `Email:AppBaseUrl`).
 
 ## 2. Run the web app
 
 ```powershell
 cd POC-frontend
-Copy-Item .env.example .env.local      # PT_API_BASE_URL=http://localhost:5090
+Copy-Item .env.example .env.local      # PT_API_BASE_URL=http://localhost:5112
 npm ci
 npm run api:types                      # regenerate types from the spec 002 contract
 npm run dev                            # http://localhost:3000
 ```
+
+`PT_API_BASE_URL` must also be set when running `npm run build`, because the hub rewrite is fixed
+at build time.
 
 ## 3. Automated checks (all must pass)
 
@@ -67,14 +73,17 @@ dotnet test ProjectTracker.slnx   # unchanged service, still green
 1. Projects → New project: key `WEB`, a Project Manager, other fields. [Redirected to the WEB
    detail page; status New.]
 2. Create `web` again. [An error appears beside Key.]
-3. Change the status to Active. [Saved.] Sign in as a Member who is not in WEB and open
+3. Open Change status. [The current status is pre-selected as "New (current)" and Save is
+   disabled.] Choose Active and save. [Saved.] Sign in as a Member who is not in WEB and open
    `/projects/<id>`. [Not-found page.]
 
 **US3: tasks (as the Project Manager)**
-1. Add a member through the API or an earlier session (team management is not in this slice).
-   Then WEB → New task "Login page", assigned to that member. [Key WEB-1; the task page opens.]
-2. Move the task New → In Progress → Resolved → Closed. [Each step appears in History. Statuses
-   not allowed by the workflow are never offered.]
+1. WEB → New task "Login page", assigned to a non-Admin user (the picker lists every active
+   non-Admin user; someone outside WEB is added to it). [Key WEB-1; the task page opens.]
+2. Move the task New → Active → Resolved → Closed. [Each status dialog opens with the current
+   status pre-selected and Save disabled until you pick another. Each step appears in History.
+   Statuses not allowed by the five-status workflow are never offered; from New, To do or Active
+   the PM also sees "Closed (override)", which asks for confirmation.]
 3. Open the task in two tabs, edit it in both, and save both. [The second save shows a conflict
    banner, keeps your input, and offers "Load latest".]
 4. Add a comment. [It shows with Edit and Delete actions. After 15 minutes those actions are
@@ -103,8 +112,36 @@ dotnet test ProjectTracker.slnx   # unchanged service, still green
 
 **US7: dashboard**
 1. As the Admin, the PM and the Member, open `/dashboard`. [The cards and charts match each
-   user's scope. A Member does not see empty manager-only charts.]
+   user's scope. A Member does not see empty manager-only charts. Every role sees "Due in the
+   next 7 days" and their own logged time. The Tasks card shows one bar split across New, To do,
+   Active, Resolved and Closed with counts and shares. There is no "over time" chart; every chart
+   has axis titles; "Tasks by status" bars use the status colours; the Workload chart shows names,
+   never "NaN".]
 2. Apply a project filter. [Every card and chart changes together; Clear resets them.]
+
+**US8: teams (as the Project Manager of WEB)**
+1. WEB → Teams tab → New team "Frontend" with a Team Leader. [The team card appears; the leader
+   list excludes people on another WEB team.]
+2. Open the team → Add member: pick a user who is not in WEB. [Added to the team and to the
+   project's members.]
+3. Assign that user an open task, then Remove them from the team. [The dialog says they also
+   leave the project, then lists the open task; "Unassign tasks and remove" completes it.]
+4. Sign in as the team's leader. [Add member is offered; Remove is not.] As the PM, Archive the
+   team. [Confirmation; back on the Teams tab; the team is gone from the list.]
+
+**US9: notifications**
+1. Sign in as a Member in one browser and as the PM in another. Assign the Member a task. [The
+   Member's bell badge increases, a short message appears and My tasks refreshes without
+   reloading.]
+2. Open the bell and select the notification. [It opens the task and is marked read.] "Mark all
+   as read" clears the badge.
+3. Stop the service for a minute, then start it. [No error is shown on the page; the bell
+   reconnects on its own.]
+
+**Profile photo**
+1. `/profile` → Upload photo. [The picker offers only .png, .jpg, .jpeg and .webp files.] Pick a
+   GIF or a file over 2 MB. [An error next to the photo; nothing is uploaded.] Rename a text file
+   to `.png` and upload it. [The service's reason is shown.]
 
 **Languages (FR-033–FR-038)**
 1. In a fresh browser profile with Arabic as the preferred language, open `/sign-in`. [Arabic,
@@ -119,9 +156,12 @@ dotnet test ProjectTracker.slnx   # unchanged service, still green
 5. Reload the page and open a new tab. [The chosen language is remembered.]
 
 **Cross-cutting**
-1. With the browser at 360 px width, visit every route. [Nothing is cut off horizontally; the
-   navigation is in a menu.]
+1. With the browser at 360 px width, visit every route. [Nothing is cut off horizontally (wide
+   tables scroll inside their card); the navigation is in a menu.] On a list with more than 10
+   items, use the pager. ["Page X of Y", Previous/Next; numbered links from the `sm` width up.]
 2. Toggle dark mode on every route. [Text stays readable and charts stay legible.]
 3. Stop the service and reload any app page. [An error state with Retry, not a blank page.]
 4. Visit `/admin/default`, `/rtl/rtl-default` and `/auth/sign-in`. [Not found, not found, and a
    redirect to `/sign-in`.]
+5. If a page fails while rendering (for example during development), it shows "Something went
+   wrong" with "Try again" and "Go to the dashboard", inside the app shell; no raw error text.

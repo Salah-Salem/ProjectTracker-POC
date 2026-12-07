@@ -8,8 +8,9 @@
 
 An API-only project tracker (README §15 MVP): Admin-managed users with four roles, projects with
 Project Managers, teams with Team Leaders, tasks with a fixed status workflow, history,
-self-assignment, comments, time logging, in-app notifications, transactional email through an
-outbox, an audit trail, and role-scoped dashboard data. Built as a single ASP.NET Core 11
+self-assignment, comments, time logging, in-app notifications (also pushed in real time over
+SignalR since 2026-12-06), transactional email through an outbox, an audit trail, and
+role-scoped dashboard data. Built as a single ASP.NET Core 11
 Minimal API project with ASP.NET Core Identity (bearer tokens), EF Core 11 + SQLite with
 migrations, hosted background services for email and reminders, and one xUnit test project
 with unit tests for authorization/workflow rules and `WebApplicationFactory` integration tests
@@ -23,6 +24,7 @@ per user story.
 `Microsoft.AspNetCore.Identity.EntityFrameworkCore` 11.0.0 (bearer tokens, R4/R5);
 `Microsoft.EntityFrameworkCore.Sqlite` 11.0.0 + `Microsoft.EntityFrameworkCore.Design`
 (migrations, R7); `Microsoft.AspNetCore.OpenApi` (R17); MailKit (optional SMTP sender, R10);
+ASP.NET Core SignalR (shared framework, real-time notifications, R18/R19);
 built-in rate limiting, health checks, `TimeProvider`
 
 **Storage**: SQLite file `App_Data/projecttracker.db` (WAL, foreign keys on, busy timeout),
@@ -30,7 +32,8 @@ schema via EF Core migrations applied at startup; files under `App_Data/uploads`
 `App_Data/mail` in File mode
 
 **Testing**: xUnit + `Microsoft.AspNetCore.Mvc.Testing`; temp SQLite per fixture; capturing
-email sender; stepping `TimeProvider` (R16)
+email sender; stepping `TimeProvider` (R16); `Microsoft.AspNetCore.SignalR.Client` 11.0.0 for
+real-time notification tests
 
 **Target Platform**: Cross-platform Kestrel service (developed on Windows 11)
 
@@ -43,7 +46,8 @@ tasks (SC-004, SC-005); setup flow ≤ 10 requests each < 1 s (SC-001)
 Details for all errors; no secrets/tokens in logs (FR-034); email never sent inside a
 transaction (R9); no required external services (constitution)
 
-**Scale/Scope**: 14 tables + Identity tables, ~70 endpoints, 8 user stories, 2 background jobs
+**Scale/Scope**: 14 tables + Identity tables, ~70 endpoints, 1 SignalR hub (`/hubs/notifications`),
+8 user stories, 2 background jobs
 
 ## Constitution Check
 
@@ -96,7 +100,7 @@ src/
 │   │                                  # TaskStatusHistory, TaskAssignmentHistory, TaskComment, TimeLog,
 │   │                                  # Notification, DueReminder, EmailOutboxMessage, EmailSettings, AuditLog
 │   ├── Enums/Enums.cs
-│   ├── Specifications/                # TaskWorkflow, ProjectWorkflow, TimeLogRules, StatusGroups
+│   ├── Specifications/                # TaskWorkflow, ProjectWorkflow, TimeLogRules (StatusGroups removed 2026-12-07, R21)
 │   ├── Common/                        # Result, Error, Errors, ITimestamped
 │   └── ValueObjects/, Events/, Exceptions/   # reserved
 ├── ProjectTracker.Application/        # depends on Domain only (EF Core query APIs, no provider)
@@ -105,7 +109,7 @@ src/
 │   │   ├── DTOs/
 │   │   └── Commands/, Queries/, Validators/   # reserved
 │   ├── Abstractions/                  # IAppDbContext, ICurrentUser, IEmailOutbox, IEmailSender,
-│   │                                  # INotificationPublisher, IPhotoStorage, ISignInService
+│   │                                  # INotificationPublisher, IPhotoStorage + PhotoRules (R20), ISignInService
 │   ├── Common/                        # Access/AccessService (all resource rules, R6), Paging, UserCacheKeys
 │   ├── Behaviors/                     # reserved
 │   └── DependencyInjection.cs         # AddApplication()
@@ -117,6 +121,7 @@ src/
 │   ├── Email/Templates/               # *.html (embedded) + EmailTemplateRenderer
 │   ├── Email/Services/                # EmailOutbox, FileEmailSender, SmtpEmailSender
 │   ├── Notifications/                 # NotificationPublisher
+│   ├── Realtime/                      # NotificationHub, RealtimeNotificationInterceptor, HubCookieAuthentication (R18, R19)
 │   ├── BackgroundJobs/                # OutboxDispatcher, DueDateReminderJob
 │   ├── FileStorage/                   # PhotoStorage
 │   ├── Services/                      # HttpCurrentUser
@@ -125,10 +130,10 @@ src/
     ├── Endpoints/                     # Auth (+ account pages), Users, Projects, Teams, Tasks (+ comments),
     │                                  # TimeLogs, Notifications, Dashboard, Admin
     ├── Middleware/ActiveUserMiddleware.cs
-    ├── Extensions/                    # AddApi(), MapTrackerEndpoints(), ProblemMapping
+    ├── Extensions/                    # AddApi(), MapTrackerEndpoints() (+ MapHub<NotificationHub>), ProblemMapping
     ├── Configuration/Policies.cs
     ├── Filters/                       # reserved
-    ├── wwwroot/, appsettings*.json
+    ├── wwwroot/, appsettings*.json    # incl. Realtime:AccessTokenCookie / Realtime:AllowedOrigins (R19)
     └── Program.cs
 tests/
 ├── ProjectTracker.UnitTests/          # Domain/ (workflow rules), Application/ (AccessService)

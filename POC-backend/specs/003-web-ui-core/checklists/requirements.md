@@ -46,3 +46,11 @@
   technology choices (TanStack Query for service integration, Zustand for client state) are
   recorded as a Clarification and kept out of the requirements; they live in plan.md and
   research R4, R14 and R15. All items still pass.
+- Iteration 3 (2026-12-07, post-MVP amendments recorded from the implemented UI): Clarifications
+  session 2026-12-07; new User Story 8 (teams) and User Story 9 (real-time notifications);
+  FR-002, FR-010, FR-012, FR-016, FR-017, FR-023 and FR-031 updated; FR-039–FR-047 added (error
+  boundaries, shared table and pager, teams, notifications, status theme, photo rules); five-status
+  task workflow replaces the old statuses and status groups; the over-time dashboard chart is
+  gone; new edge cases; Assumptions "No backend changes" and "Out of scope" amended. Requirements
+  stay technology-agnostic (libraries are named only in plan.md and research R18–R22). All items
+  still pass.

@@ -273,6 +273,11 @@ system roles and account status. - Email changes must be verified before
 becoming the new sign-in email. - Profile-photo uploads must validate
 file type and size.
 
+> **As implemented:** photos must be named .png, .jpg, .jpeg or .webp
+> (any case), their content must really be that image type (checked by
+> file signature, and it must agree with the extension), and they must be
+> non-empty and at most 2 MB (`PhotoRules`).
+
 ### 4.3 Project Management
 
 Only Admins can create projects.
@@ -313,6 +318,15 @@ project must not erase their historical task or time-log records. - If a
 user has active assigned tasks when removed, require reassignment or an
 explicit Admin/Project Manager decision.
 
+> **As implemented (2026-12-07):** a user can be on at most one team per
+> project. Admins and the project's Project Manager can add any active
+> user to a team (or assign them a task); a user from outside the project
+> joins it automatically. Removing someone from a team also removes them
+> from the project, so only Admins and the project's PM can do it; it is
+> refused (409, listing the tasks) while they have open tasks in the
+> project, unless the caller asks to unassign them (`openTasks=unassign`).
+> The project's own PM only leaves the team.
+
 ### 4.5 Task Management
 
 Tasks are the main work items in a project.
@@ -326,6 +340,15 @@ Labels/tags. - Created date and last updated date. - Resolution date.
 **Suggested task statuses** - New - To Do - In Progress - In Review -
 Blocked - Resolved - Closed - Reopened
 
+> **As implemented (2026-12-07):** five statuses: **New, To Do, Active,
+> Resolved, Closed**. In Progress became Active; In Review, Blocked and
+> Reopened were dropped, and existing tasks and history in them were
+> moved to Active (migration `UnifyTaskStatuses`). Workflow: New → To
+> Do / Active; To Do → Active; Active → To Do / Resolved; Resolved →
+> Closed / Active (reopen); Closed → Active (reopen). Reopening clears the
+> resolution date but keeps the history. Admins and the project's PM can
+> force Closed from any open status.
+
 **Features** - Create, view, update, and archive tasks. - Assign or
 reassign eligible users. - Self-assign eligible unassigned tasks. -
 Change task status and priority. - Set start date and due date. - Add
@@ -335,7 +358,8 @@ team, assignee, status, priority, and due date. - Search tasks by title
 or task key.
 
 **Rules** - Every task belongs to exactly one project. - A task assignee
-must belong to that project. - Team Leaders can assign only to their own
+must belong to that project (as implemented, an Admin or PM assigning
+someone from outside adds them to the project). - Team Leaders can assign only to their own
 team. - Members can self-assign only tasks marked as available for
 self-assignment. - A task cannot be marked Closed until it is Resolved,
 unless an authorized user overrides the workflow. - Reopening a task
@@ -402,6 +426,11 @@ email-outbox record as part of the business operation; send the email
 asynchronously. - Make notification processing resilient to retries and
 duplicate events.
 
+> **As implemented:** notifications are also pushed live over SignalR
+> (hub `/hubs/notifications`, authenticated by the `pt_at` cookie from
+> origins in `Realtime:AllowedOrigins`); the list and unread count stay
+> available over REST, so a lost connection only delays updates.
+
 ### 4.9 Email Notifications
 
 Send transactional emails for important events.
@@ -437,7 +466,8 @@ tasks. - Active tasks. - Resolved tasks. - Closed tasks. - Overdue
 tasks. - Tasks assigned to the current user.
 
 **Charts** - Projects by status. - Tasks by status. - Tasks by
-priority. - Tasks created over time. - Tasks completed over time. -
+priority. - ~~Tasks created over time. - Tasks completed over time.~~
+(dropped during implementation) -
 Workload by team member. - Estimated effort vs. logged effort. - Overdue
 tasks by project.
 
@@ -767,7 +797,9 @@ routes can be refined during implementation.
 -   `GET /api/teams/{id}`
 -   `PUT /api/teams/{id}`
 -   `POST /api/teams/{id}/members`
--   `DELETE /api/teams/{id}/members/{userId}`
+-   `DELETE /api/teams/{id}/members/{userId}` (also removes the user from the project; `?openTasks=unassign`)
+-   `POST /api/teams/{id}/archive`
+-   `GET /api/users/assignable` (users an Admin/PM may assign or add)
 
 ### Tasks
 
@@ -802,6 +834,8 @@ routes can be refined during implementation.
 -   `GET /api/dashboard/tasks-by-status`
 -   `GET /api/dashboard/tasks-by-priority`
 -   `GET /api/dashboard/workload`
+-   `GET /api/dashboard/effort`
+-   `GET /api/dashboard/overdue-by-project`
 -   `GET /api/dashboard/time-summary`
 
 **API conventions** - Use request/response DTOs. - Validate input on the
@@ -1042,6 +1076,12 @@ New and To Do. - **Active:** In Progress, In Review, and Blocked
 Document these mappings in the application so the dashboard does not
 count statuses inconsistently.
 
+> **As implemented (2026-12-07):** there is no grouping. With five task
+> statuses (New, To Do, Active, Resolved, Closed) the summary cards and the
+> tasks-by-status chart count each status on its own, in workflow order,
+> and every page shows a status with the same colour and icon. "Reopened"
+> and "On Hold" are not task statuses (On Hold exists for projects only).
+
 ------------------------------------------------------------------------
 
 ## 13. Testing Strategy
@@ -1203,6 +1243,25 @@ Confirm these decisions before finalizing the architecture:
     is SignalR required?
 10. **Deployment:** IIS, Azure App Service, Docker, or another hosting
     environment?
+
+**Decisions taken** (as implemented, 2026-12-07; details in `specs/`):
+
+1.  Frontend: a separate Next.js 16 / React 19 app (`POC-frontend`).
+2.  Authentication: JWT access and refresh tokens, held by the web app's
+    same-origin BFF in HttpOnly cookies.
+3.  Project membership: yes, a user can belong to many projects.
+4.  Team membership: no, at most one team per project (teams in
+    different projects are fine).
+5.  Task assignment: one assignee per task.
+6.  Task visibility: all project members see all of the project's tasks.
+7.  Workflow: fixed, five statuses (New, To Do, Active, Resolved,
+    Closed); see §4.5.
+8.  Email: SMTP, or `.eml` files for local runs (`Email:Mode`), sent
+    through an outbox.
+9.  Real-time notifications: SignalR, with the REST endpoints as the
+    fallback.
+10. Deployment: still open. The database is SQLite rather than SQL
+    Server.
 
 **Recommended starting point:** Build an ASP.NET Core Web API with
 Identity, EF Core, and SQL Server; implement role plus resource-based

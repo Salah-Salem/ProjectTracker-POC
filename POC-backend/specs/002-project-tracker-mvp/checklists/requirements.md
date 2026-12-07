@@ -37,3 +37,7 @@
 - README technology choices (ASP.NET Core, Identity, EF Core, SQLite, Hangfire, etc.) were
   deliberately kept out of the spec and belong in `/speckit-plan`.
 - Items marked incomplete require spec updates before `/speckit-clarify` or `/speckit-plan`
+- Iteration 3 (2026-12-07): spec amended to match the implemented post-MVP changes (Clarifications
+  sessions 2026-12-06 and 2026-12-07: assignment/team-membership rules, one team per project,
+  real-time notification push, dashboard scopes, removed tasks-over-time chart, photo rules, five
+  task statuses with no status grouping; new FR-039, FR-040). All items still pass.

@@ -13,7 +13,7 @@ are case-insensitive (stored normalized upper-case alongside the display value).
 | SystemRole | Admin, ProjectManager, TeamLeader, Member |
 | ProjectStatus | New, Active, OnHold, Resolved, Closed, Archived |
 | Priority | Low, Medium, High, Critical |
-| TaskStatus | New, ToDo, InProgress, InReview, Blocked, Resolved, Closed, Reopened |
+| TaskStatus (C# `WorkTaskStatus`) | New = 0, ToDo = 1, Active = 2, Resolved = 5, Closed = 6 — stored as integers; 3, 4, 7 (retired InReview, Blocked, Reopened) are never reused; the old InProgress (2) is now Active (migration `UnifyTaskStatuses`, research R21) |
 | NotificationType | TaskAssigned, TaskReassigned, TaskUnassigned, TaskSelfAssigned, TaskStatusChanged, TaskDueDateChanged, TaskCommented, ProjectMemberAdded, ProjectMemberRemoved, TeamMemberAdded, TeamMemberRemoved, ProjectStatusChanged, TaskDueSoon, TaskOverdue, ProjectManagerAssigned |
 | EmailCategory | Invitation, PasswordReset, EmailChange, TaskAssignment, TaskReassignment *(essential, always on)*; DueDateReminder, ProjectMembership *(non-essential, toggleable)* |
 | EmailStatus | Pending, Sent, Failed |
@@ -30,7 +30,7 @@ are case-insensitive (stored normalized upper-case alongside the display value).
 | PhoneNumber | string? | ≤ 30 |
 | JobTitle | string? | ≤ 100 |
 | PreferredLanguage | string? | BCP-47 tag, ≤ 10 |
-| PhotoFileName | string? | Server-generated; never client name |
+| PhotoFileName | string? | Server-generated `{userId}.{ext}`; never client name. Upload rules (`PhotoRules`, research R20): client file name ends in .png/.jpg/.jpeg/.webp (any case), content signature is PNG/JPEG/WebP and matches that extension, non-empty, ≤ 2 MB |
 | Role | SystemRole | Exactly one (also stored as Identity role for policies) |
 | IsActive | bool | Inactive users cannot authenticate (FR-005) |
 | PendingEmail | string? | Set during email change until confirmed (Story 7 #6) |
@@ -70,7 +70,7 @@ New ──► Active ──► OnHold ──► Active
 any ──► Archived (Admin only, via archive endpoint; terminal)
 ```
 - → Active requires an active ProjectManagerId (FR-011).
-- → Closed requires zero tasks in {New, ToDo, InProgress, InReview, Blocked, Reopened} unless
+- → Closed requires zero open tasks ({New, ToDo, Active}) unless
   Admin passes `override=true` (FR-011). Resolved → Closed follows the same check.
 - Project Managers may perform every transition except → Archived and Admin-only reopen.
 
@@ -85,6 +85,11 @@ any ──► Archived (Admin only, via archive endpoint; terminal)
 
 The Project Manager is implicitly a member (row created when assigned).
 
+Besides `POST /members`, an Admin or the project's PM can make an active user a member implicitly
+(research R22): assigning them a task, adding them to a team, or making them team leader creates
+(or re-activates) the row in the same save, with the usual `ProjectMemberAdded` notification,
+ProjectMembership email and `project.member_added` audit entry.
+
 ### Team
 | Field | Type | Rules |
 |-------|------|-------|
@@ -92,7 +97,7 @@ The Project Manager is implicitly a member (row created when assigned).
 | ProjectId | FK | Required; one project (FR-014) |
 | Name | string | 1–100; unique per project among non-archived teams |
 | Description | string? | ≤ 1000 |
-| TeamLeaderId | string? | User with SystemRole=TeamLeader who is an active member of the project; becomes a TeamMember automatically |
+| TeamLeaderId | string? | Active user with SystemRole=TeamLeader; joins the project if not yet a member (set only by Admin/PM) and becomes a TeamMember automatically; subject to the one-team-per-project rule |
 | IsArchived | bool | |
 | CreatedAt, UpdatedAt | DateTime | |
 | Version | int | Concurrency token |
@@ -101,10 +106,18 @@ The Project Manager is implicitly a member (row created when assigned).
 | Field | Type | Rules |
 |-------|------|-------|
 | Id | int | PK |
-| TeamId, UserId | FK | Unique (TeamId, UserId); user must be active ProjectMember |
+| TeamId, UserId | FK | Unique (TeamId, UserId); user must be active ProjectMember (an Admin/PM adding an outsider makes them one in the same save; a Team Leader may add existing members only) |
 | AddedById | string | |
 | JoinedAt | DateTime | |
 | IsActive | bool | Removed from project ⇒ deactivated in all its teams |
+
+- One team per project: a user may have at most one active TeamMember row in a non-archived team
+  of a given project (enforced in `TeamService`, 409 naming the other team; applies to leaders
+  too). Teams in different projects are independent.
+- Removing a team member (Admin or the project's PM only) also removes the user from the project
+  via the same path as project-member removal (open-task 409 with an `openTasks` extension listing
+  `{id, key, title}`, unless `openTasks=unassign`); if the user is the project's PM, only the
+  TeamMember row is deactivated.
 
 ### WorkTask (named to avoid clash with `System.Threading.Tasks.Task`)
 | Field | Type | Rules |
@@ -136,20 +149,24 @@ Indexes: (ProjectId, Status), AssigneeId, DueDate, CreatedAt, Key (unique).
 
 | From | Allowed to |
 |------|------------|
-| New | ToDo, InProgress, Blocked |
-| ToDo | InProgress, Blocked |
-| InProgress | ToDo, InReview, Blocked, Resolved |
-| InReview | InProgress, Blocked, Resolved |
-| Blocked | ToDo, InProgress |
-| Resolved | Closed, Reopened |
-| Closed | Reopened |
-| Reopened | ToDo, InProgress, Blocked, Resolved |
+| New | ToDo, Active |
+| ToDo | Active |
+| Active | ToDo, Resolved |
+| Resolved | Closed, Active (reopen) |
+| Closed | Active (reopen) |
 
 - Override: Admin or the project's Project Manager may set Closed from any status
   (`override=true`), recorded in history with the note "override".
 - Members may change status only on tasks assigned to them, and only along the table.
-- → Resolved sets ResolvedAt; → Reopened clears ResolvedAt (old value remains in history).
-- "Open" statuses = {New, ToDo, InProgress, InReview, Blocked, Reopened}.
+- → Resolved sets ResolvedAt; reopening (Resolved/Closed → an open status) clears ResolvedAt (old
+  value remains in history).
+- "Open" statuses = {New, ToDo, Active}.
+- Workflow order (`TaskWorkflow.Ordered`) = New, ToDo, Active, Resolved, Closed; every count and
+  chart lists statuses in this order. There is no status grouping (the former `StatusGroups` was
+  removed on 2026-12-07).
+- Legacy data (research R21): migration `20261207120000_UnifyTaskStatuses` (data only) maps 3, 4, 7
+  → 2 (Active) in `Tasks.Status` and `TaskStatusHistory.OldStatus/NewStatus`, then deletes history
+  rows that became Active → Active; its Down is a no-op.
 
 ### TaskStatusHistory
 | Field | Type | Rules |
@@ -207,6 +224,12 @@ Indexes: (ProjectId, Status), AssigneeId, DueDate, CreatedAt, Key (unique).
 | CreatedAt | DateTime | Index (RecipientId, ReadAt, CreatedAt) |
 | ReadAt | DateTime? | Null = unread |
 
+Real-time delivery (FR-039, research R18): `RealtimeNotificationInterceptor` (EF Core
+`SaveChangesInterceptor`) captures Notification rows in state Added before a save and, only after
+the save succeeds, sends each one as a `NotificationResponse` to SignalR user `RecipientId` via
+`NotificationHub.NotificationReceived`; a failed save discards them and a failed push is only
+logged. No schema change.
+
 ### DueReminder
 | Field | Type | Rules |
 |-------|------|-------|
@@ -253,10 +276,14 @@ Indexes: (ProjectId, Status), AssigneeId, DueDate, CreatedAt, Key (unique).
 
 | Caller | Sees project | Manages project/members/teams | Creates/edits tasks | Assigns to | Changes status |
 |--------|--------------|-------------------------------|---------------------|-----------|----------------|
-| Admin | All | All | All | Any active project member | Any (+override) |
-| ProjectManager | Assigned projects (as PM) + projects where member | Own (PM) projects only | Own projects | Any active member of own project | Own projects (+override) |
-| TeamLeader | Member projects | Own team membership only | Tasks in own team (create with TeamId = own team) | Active members of own team | Tasks in own team |
+| Admin | All | All | All | Any active user (non-members join the project) | Any (+override) |
+| ProjectManager | Assigned projects (as PM) + projects where member | Own (PM) projects only | Own projects | Any active user (non-members join the project) | Own projects (+override) |
+| TeamLeader | Member projects | Add existing project members to own team (no removal) | Tasks in own team (create with TeamId = own team) | Active members of the task's team | Tasks in own team |
 | Member | Member projects (all tasks, FR-024) | — | — | Self only (self-assign) | Own assigned tasks |
+
+The assignee/team-member picker (`GET /api/users/assignable`, Admin or ProjectManager role) lists
+active non-Admin users with their role; the server-side assignment check itself only requires an
+active user.
 
 A user's system role caps what project membership grants: e.g. a user with SystemRole=Member
 never gets manager rights even if listed as a team member of many teams.

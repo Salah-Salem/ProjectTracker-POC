@@ -21,22 +21,30 @@ Browser ──► Next.js web app (:3000) ──/bff/api/*──► ASP.NET Core
 
 - **Accounts:** self-registration with email activation, admin invitations, sign-in with JWT
   access + refresh tokens, lockout after repeated failures, forgot/reset password, change email,
-  profile and photo.
+  profile and photo (.png, .jpg, .jpeg or .webp up to 2 MB; the content must match the extension).
 - **Four roles:** Admin, Project Manager, Team Leader and Member, plus project- and team-scoped
   (resource-based) authorization on every endpoint.
 - **Projects:** Admin-only creation with a unique key (e.g. `WEB`), project manager assignment,
   membership, status workflow (New → Active → On Hold → Resolved → Closed), archiving.
-- **Teams:** per-project teams with a team leader; leaders can assign only within their team.
+- **Teams:** per-project teams with a team leader; a user is on at most one team per project.
+  Removing someone from a team also removes them from the project (Admin/PM only; their open tasks
+  must be unassigned first). Leaders can assign only within their team; Admins and PMs can assign
+  any active user, who then joins the project.
 - **Tasks:** keyed tasks (`WEB-1`), priority, due dates, assignment and reassignment, member
-  self-assignment, a fixed status workflow (New, To Do, In Progress, In Review, Blocked, Resolved,
-  Closed, Reopened), status history and comments.
+  self-assignment, status history and comments. Five statuses with a fixed workflow:
+  New → To Do / Active; To Do → Active; Active → To Do / Resolved; Resolved → Closed / Active
+  (reopen); Closed → Active (reopen). Admins and the project's PM can force Closed.
 - **Time tracking:** log time per task, edit your own entries, personal and project time summaries.
-- **Notifications:** in-app notification center with unread count, plus emails (assignment,
-  invitation, password reset, due-date reminders…) sent through an outbox with retries.
-- **Dashboard:** summary cards and charts for projects/tasks by status and priority, workload and
-  time, scoped to what the signed-in user may see.
+- **Notifications:** in-app notification center with unread count, pushed live over SignalR
+  (`/hubs/notifications`), plus emails (assignment, invitation, password reset, due-date
+  reminders…) sent through an outbox with retries.
+- **Dashboard:** summary cards (with a per-status task distribution) and charts for projects/tasks
+  by status and priority, workload, effort and time, all with axis titles, scoped to what the
+  signed-in user may see.
 - **Admin:** user management, audit log, global email settings.
-- **Web UI:** English and Arabic (LTR/RTL), light/dark theme, responsive down to 360 px.
+- **Web UI:** English and Arabic (LTR/RTL), light/dark theme, responsive down to 360 px. Each
+  status has one colour and icon used on every page (badges, distribution bars, charts); shared
+  PrimeReact (v10, MIT) data tables and pager; error boundaries instead of raw errors.
 
 ## Prerequisites
 
@@ -115,6 +123,7 @@ settings). The full contract is
 | `Email:AppBaseUrl` | `http://localhost:5112` (`:3000` in Development) | Base URL for links in emails |
 | `Seed:AdminEmail` / `Seed:AdminPassword` | empty | Initial Admin, created only when no Admin exists |
 | `Cors:AllowedOrigins` | `[]` | Allowed browser origins (the web app uses the BFF, so none are needed locally) |
+| `Realtime:AllowedOrigins` | `[]` (`http://localhost:3000` in Development) | Origins allowed to open the notifications hub with the `pt_at` cookie (`Realtime:AccessTokenCookie`) |
 | `BackgroundJobs:Enabled` | `true` | Email outbox dispatcher and due-date reminder job |
 
 **Common commands** (from `POC-backend/`):

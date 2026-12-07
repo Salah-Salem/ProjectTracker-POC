@@ -11,7 +11,11 @@ Spec, plan and validation guide: [`specs/003-web-ui-core`](../POC-backend/specs/
 - TanStack Query v5 for server state, Zustand v5 for client UI state
 - next-intl (English and Arabic, LTR and RTL); react-hook-form + zod for forms
 - openapi-fetch with types generated from the service's OpenAPI contract
+- PrimeReact 10 (MIT), used unstyled with Tailwind pass-through classes: DataTable and Paginator
+  (shared `components/ui/DataTable` and `Pagination`), Tag (status badges), MeterGroup (status
+  distribution)
 - ApexCharts on the dashboard
+- @microsoft/signalr for live notifications
 - Vitest, Testing Library and MSW for flow tests; Playwright for end-to-end tests
 
 ## Getting started
@@ -29,7 +33,12 @@ dotnet run --project src/ProjectTracker.Api   # listens on http://localhost:5112
 ```
 
 The browser only talks to this app. Requests to `/bff/api/*` are forwarded to the service by a
-same-origin BFF, which keeps the tokens in HttpOnly cookies (`pt_at`, `pt_rt`). In Development,
+same-origin BFF, which keeps the tokens in HttpOnly cookies (`pt_at`, `pt_rt`). Live
+notifications connect to `/bff/hubs/notifications`, which `next.config.js` rewrites to the
+service's SignalR hub; the hub reads the `pt_at` cookie and only accepts origins listed in the
+service's `Realtime:AllowedOrigins` (`http://localhost:3000` in Development). Before connecting,
+the app calls `/bff/auth/session` to make sure the session is valid; if the connection still
+fails, the bell keeps working from the API and retries quietly. In Development,
 the service's `Email:AppBaseUrl` is `http://localhost:3000`, so email links open this app.
 Emails are written as `.eml` files under `POC-backend/src/ProjectTracker.Api/App_Data/mail/`.
 
@@ -39,7 +48,7 @@ All variables are server-only; none are exposed to the browser.
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `PT_API_BASE_URL` | `http://localhost:5112` | Origin of the Project Tracker service |
+| `PT_API_BASE_URL` | `http://localhost:5112` | Origin of the Project Tracker service (also read at build time for the hub rewrite) |
 | `PT_COOKIE_SECURE` | `true` unless `NODE_ENV=development` | `Secure` flag on the session cookies |
 
 End-to-end tests only:
@@ -71,17 +80,28 @@ End-to-end tests only:
 src/
 ├── app/
 │   ├── (public)/     # sign-in, register, activate, reset/forgot password, confirm email
-│   ├── (app)/        # signed-in shell: dashboard, projects, tasks, my work, my time, profile, admin/users
-│   └── bff/          # same-origin BFF route handlers (auth + API proxy)
+│   ├── (app)/        # signed-in shell: dashboard, projects, teams, tasks, my work, my time, profile, admin/users
+│   ├── bff/          # same-origin BFF route handlers (auth, session check, API proxy)
+│   └── error.tsx …   # error boundaries: (app)/error, (public)/error, global-error
 ├── features/         # one folder per area: hooks, schemas and components
-├── components/       # ui/ (design-system pieces), shell/ (layout), charts/
-├── lib/              # api client, BFF helpers, permissions, workflow, dates, forms, URL state
+├── components/       # ui/ (design-system pieces, DataTable, StatusDistribution), shell/, charts/, errors/
+├── lib/              # api client, BFF helpers, permissions, workflow, status-theme, dates, forms, URL state
 ├── stores/           # Zustand stores (theme, toasts, session)
 ├── i18n/             # locale resolution for next-intl
 └── proxy.ts          # optimistic redirect to sign-in for anonymous visitors
 messages/             # en.json and ar.json (kept in parity by a test)
 tests/                # flows/, unit/, e2e/, msw/
 ```
+
+## Statuses
+
+Tasks have five statuses: New, To do, Active, Resolved and Closed (`lib/workflow.ts` mirrors the
+service's transitions as UI hints). How each status looks is decided in one place,
+`lib/status-theme.ts`: a colour for light and dark mode and an icon. The root layout turns it into
+CSS variables (`--status-task-active`, …), so `StatusBadge`, `StatusDistribution` and the
+dashboard's status charts look the same on every page. The colours were checked with a colour-blind
+palette validator; a status is never shown by colour alone (always icon + name). Project statuses
+with the same name reuse the task look.
 
 ## Languages
 

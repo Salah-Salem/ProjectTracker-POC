@@ -14,13 +14,13 @@ contracts/bff.md, quickstart.md
 per plan.md Constitution Check and research R11. In each story, the test tasks come first and
 MUST fail before the implementation tasks begin.
 
-**Organization**: Tasks are grouped by user story (spec.md US1–US7), so each story can be built
+**Organization**: Tasks are grouped by user story (spec.md US1–US7; US8–US9 and other post-MVP work are in Phase 11), so each story can be built
 and checked on its own.
 
 ## Format: `[ID] [P?] [Story] Description`
 
 - **[P]**: Can run in parallel (different files, no dependency on an incomplete task)
-- **[Story]**: The user story the task belongs to (US1–US7)
+- **[Story]**: The user story the task belongs to (US1–US9)
 
 ## Path Conventions
 
@@ -42,7 +42,7 @@ and checked on its own.
 - [X] T004 Generate `src/lib/api/schema.d.ts` with `npm run api:types` and commit it. Exclude it from lint in eslint.config.mjs
 - [X] T005 [P] Create vitest.config.mts (jsdom, `vite-tsconfig-paths`, setup file `tests/setup.ts`, include `tests/unit/**` and `tests/flows/**`) and tests/setup.ts (jest-dom, MSW server lifecycle, `cleanup`)
 - [X] T006 [P] Create playwright.config.ts (baseURL `http://localhost:3000`; projects `desktop-chromium` and `mobile-360` at 360×780; testDir `tests/e2e`)
-- [X] T007 [P] Create .env.example with `PT_API_BASE_URL=http://localhost:5090` and `PT_COOKIE_SECURE`, and add `.env.local` to .gitignore (contracts/bff.md, Server configuration)
+- [X] T007 [P] Create .env.example with `PT_API_BASE_URL=http://localhost:5090` and `PT_COOKIE_SECURE`, and add `.env.local` to .gitignore (contracts/bff.md, Server configuration). *Note (2026-12-07): the file uses `http://localhost:5112`, the service launch-profile port.*
 - [X] T008 [P] Wire next-intl without URL prefixes: wrap next.config.js with `next-intl/plugin`, and create messages/en.json and messages/ar.json with empty namespaces `common`, `nav`, `auth`, `projects`, `tasks`, `myWork`, `time`, `dashboard`, `errors`, `validation` and `enums` (research R15; data-model.md §10 Catalogues)
 - [X] T009 Delete the template demo code (research R13, plan.md "Removed"):
   - src/app/admin/**, src/app/rtl/** and src/app/auth/**;
@@ -85,7 +85,7 @@ harness that every story uses.
 - [X] T017 [P] Unit tests for the Problem Details → form error mapping in tests/unit/forms.test.ts. Cover camelCase field keys mapped to fields, known hints mapped to `errors.field.<field>.<hint>` keys and unknown ones to `errors.field.invalid`, unknown keys and `detail` going to the form-level error, and values kept (data-model.md §5, "Problem Details mapping"; spec FR-038)
 - [X] T018 [P] Unit tests for `utcToday`, `formatDate` (no time-zone shift), `formatInstant`, `parseDuration` and `formatMinutes` in tests/unit/dates-duration.test.ts (data-model.md §8)
 - [X] T019 [P] Unit tests for `safeNext` in tests/unit/safe-next.test.ts. Accept only paths that start with a single `/`; reject `//x`, `/\x`, absolute URLs and `javascript:` (data-model.md §6 `/sign-in`.next)
-- [X] T020 [P] Unit tests for `TASK_TRANSITIONS`, `PROJECT_TRANSITIONS` and the status display groups in tests/unit/workflow.test.ts. Each row of data-model.md §4 is asserted, including the override and Admin-only reopen
+- [X] T020 [P] Unit tests for `TASK_TRANSITIONS`, `PROJECT_TRANSITIONS` and the status display groups in tests/unit/workflow.test.ts. Each row of data-model.md §4 is asserted, including the override and Admin-only reopen. *Note (2026-12-07): status display groups no longer exist; see T125.*
 - [X] T021 [P] Unit tests for every capability rule in data-model.md §3 in tests/unit/permissions.test.ts. Use a table-driven test across the four roles × PM/TL/assignee/archived variations
 - [X] T022 [P] Create the MSW test harness in tests/msw/server.ts, tests/msw/handlers.ts and tests/msw/fixtures.ts:
   - handlers typed against `src/lib/api/schema.d.ts` paths under `/bff/api/*`;
@@ -228,7 +228,7 @@ only WEB is listed. As an outside Member, `/projects/<id>` shows not-found (quic
   - invalidation per data-model.md §7.
 - [X] T061 [P] [US2] Implement the zod schemas in src/features/projects/schemas.ts (data-model.md §5 "New project".key, .name, .description, .priority, .startDate, .targetEndDate, .projectManagerId; "Project status".status, .override)
 - [X] T062 [US2] Implement the projects list page in src/app/(app)/projects/page.tsx with src/features/projects/ProjectList.tsx:
-  - a responsive table that becomes cards below `md`;
+  - a responsive table that becomes cards below `md` (*superseded 2026-12-07: the shared `DataTable` scrolls horizontally instead; T121*);
   - status and priority badges;
   - search and status filter synced to searchParams (data-model.md §6 `/projects`);
   - pagination and the "New project" button gated by `canCreateProject`;
@@ -262,7 +262,7 @@ only WEB is listed. As an outside Member, `/projects/<id>` shows not-found (quic
 **Goal**: A filtered project task list, the task page, create/edit/archive, the status workflow,
 assignment, comments and history (spec.md US3, FR-013–FR-017, FR-019).
 
-**Independent Test**: As a PM, create WEB-1, assign it, and move it New → In Progress → Resolved
+**Independent Test**: As a PM, create WEB-1, assign it, and move it New → In Progress (*Active since 2026-12-07*) → Resolved
 → Closed while History records each step. A Member sees no create or edit actions. Editing in two
 tabs gives a conflict (quickstart.md US3).
 
@@ -298,7 +298,7 @@ tabs gives a conflict (quickstart.md US3).
   - "Assignee": .assigneeId, .version;
   - "Comment": .content.
 - [X] T072 [P] [US3] Implement src/features/tasks/TaskFilters.tsx, which reads and writes the data-model.md §6 `/projects/[id]` (Tasks tab) searchParams, with a "Clear filters" action
-- [X] T073 [P] [US3] Implement src/features/tasks/TaskTable.tsx: a responsive table that becomes cards below `md` (columns start at inline-start; keys in `<bdi dir="ltr">`, titles in `<bdi>`), with key, title, status and priority badges, assignee, due date and an overdue marker; sortable column headers bound to `sort`
+- [X] T073 [P] [US3] Implement src/features/tasks/TaskTable.tsx: a responsive table that becomes cards below `md` (*since 2026-12-07 built on the shared `DataTable`, scrolling horizontally; T121*) (columns start at inline-start; keys in `<bdi dir="ltr">`, titles in `<bdi>`), with key, title, status and priority badges, assignee, due date and an overdue marker; sortable column headers bound to `sort`
 - [X] T074 [P] [US3] Implement src/features/tasks/HistoryList.tsx (status and assignment entries, oldest first, with `formatInstant`) and src/features/tasks/Comments.tsx (thread, add form, edit and delete per `canEditComment`/`canDeleteComment`, delete confirmation)
 - [X] T075 [US3] Wire the Tasks tab of src/features/projects/ProjectDetail.tsx to TaskFilters, TaskTable, Pagination and `QueryState`, with the "New task" button gated by `canCreateTask(project)`
 - [X] T076 [US3] Implement src/features/tasks/TaskForm.tsx (create and edit; estimate as hours and minutes through `parseDuration`; labels input up to the cited limits; team select from `useProjectTeams`; assignee select (create only) from `assigneeOptions`; Problem Details mapped to fields). Add the pages src/app/(app)/projects/[projectId]/tasks/new/page.tsx and src/app/(app)/tasks/[taskId]/edit/page.tsx; without permission, `PermissionMessage` is shown
@@ -432,7 +432,7 @@ of them. A project filter changes every card and chart together, and Clear reset
 ### Tests for User Story 7 (write first, must fail)
 
 - [X] T103 [P] [US7] Flow tests in tests/flows/us7-dashboard.test.tsx (US7 AS1–AS5):
-  - cards render the `DashboardSummary` values unchanged, with Blocked shown separately;
+  - cards render the `DashboardSummary` values unchanged, with Blocked shown separately (*superseded 2026-12-07: five statuses, no Blocked; T126*);
   - every chart receives the service `ChartData` labels and series unchanged;
   - Member scope (`scope: Personal`) shows My tasks, upcoming deadlines and logged time, and hides manager-only charts;
   - filters are written to searchParams, sent to every dashboard request, and cleared in one action;
@@ -443,13 +443,13 @@ of them. A project filter changes every card and chart together, and Clear reset
 
 ### Implementation for User Story 7
 
-- [X] T105 [P] [US7] Implement the dashboard hooks in src/features/dashboard/hooks.ts: `useDashboardSummary(filters)` and one hook per chart endpoint (`projects-by-status`, `tasks-by-status`, `tasks-by-priority`, `tasks-over-time`, `workload`, `effort`, `overdue-by-project`), all keyed `['dashboard', endpoint, filters]`
+- [X] T105 [P] [US7] Implement the dashboard hooks in src/features/dashboard/hooks.ts: `useDashboardSummary(filters)` and one hook per chart endpoint (`projects-by-status`, `tasks-by-status`, `tasks-by-priority`, `tasks-over-time` (*removed 2026-12-07, T127*), `workload`, `effort`, `overdue-by-project`, plus `time-summary`), all keyed `['dashboard', endpoint, filters]`
 - [X] T106 [P] [US7] Rework src/components/charts/{BarChart,PieChart,LineChart}.tsx into typed wrappers that take `ChartData`. Load them with `next/dynamic` (`ssr: false`), apply a palette validated for light and dark (follow the `dataviz` skill when building this task), and give each chart a translated accessible title and description and a data-table fallback. Enum labels go through `enums.*`. In RTL, reverse the category order and set the y-axis `opposite`. Show `EmptyState` when the chart has no data (research R9, R16; FR-031, FR-036)
 - [X] T107 [P] [US7] Implement src/features/dashboard/DashboardFilters.tsx with date range, project, team, assignee, status and priority bound to searchParams (data-model.md §6 `/dashboard`), visible active-filter chips and "Clear all"
 - [X] T108 [US7] Implement the dashboard page in src/app/(app)/dashboard/page.tsx with src/features/dashboard/Dashboard.tsx:
-  - summary cards (status groups per data-model.md §4, overdue, assigned to me), linking to `/my/tasks` or a filtered task list;
+  - summary cards (status groups per data-model.md §4, overdue, assigned to me), linking to `/my/tasks` or a filtered task list (*since 2026-12-07 the Tasks card shows the five-status `StatusDistribution`; T126*);
   - the chart grid chosen by `scope`;
-  - for Member scope, upcoming deadlines and logged time in the range;
+  - for Member scope, upcoming deadlines and logged time in the range (*every role since 2026-12-07; T127*);
   - `QueryState` for each card and chart.
 - [X] T109 [US7] Add the `dashboard` strings (card titles, chart titles and descriptions, filter labels, empty states, scope names) to messages/en.json and messages/ar.json, and use them in the US7 components (FR-033)
 
@@ -482,6 +482,31 @@ of them. A project filter changes every card and chart together, and Clear reset
 
 ---
 
+## Phase 11: Post-MVP changes (2026-12-07)
+
+**Purpose**: Changes made after the core slice, recorded from the implemented code (spec.md
+Clarifications, session 2026-12-07; research R18–R22). Service-side work for these tasks was done
+under spec 002 and is not listed here.
+
+- [X] T119 [P] Guard the `ui` store's persistence in src/stores/ui-store.ts: ignore `pt-ui` writes until `onRehydrateStorage` has run, so an early `set()` (e.g. `MobileNav` closing on mount) cannot overwrite the saved preferences; extend tests/unit/stores.test.ts. Set the list page sizes to 10 in the feature hooks (data-model.md §6, §9)
+- [X] T120 [P] Add error boundaries: src/components/errors/ErrorFallback.tsx (translated `errors.errorPage` title, body, digest reference, "Try again", "Go to the dashboard"), src/app/(app)/error.tsx, src/app/(public)/error.tsx and src/app/global-error.tsx (fixed bilingual text), with the `errors.errorPage` strings in messages/en.json and messages/ar.json (research R20; FR-039)
+- [X] T121 [P] Add `primereact` and build the shared src/components/ui/DataTable.tsx (PrimeReact DataTable unstyled with pass-through classes: typed columns, `dataKey`, accessible label, `dense`, server-side sort with `aria-sort`, optional pagination) and rebuild src/components/ui/Pagination.tsx on PrimeReact Paginator ("Page X of Y", Previous/Next, page links from `sm` up, hidden for one page). Replace the hand-made tables and pagers in ProjectList, ProjectTasks/TaskTable, MyTasks, AvailableTasks, MyTime, UserList and TeamDetail; update the affected flow tests (research R18; FR-040)
+- [X] T122 [US8] Implement team management: hooks in src/features/teams/hooks.ts (`useTeam`, create, update, archive, add/remove member; invalidation per data-model.md §7), src/features/teams/schemas.ts, the project "Teams" tab src/features/teams/ProjectTeams.tsx (wired into ProjectDetail as `tab=teams`), src/features/teams/TeamDetail.tsx with the page src/app/(app)/teams/[teamId]/page.tsx, src/features/teams/TeamFormDialog.tsx, the archive confirmation, the capability rules `canManageTeams` / `canManageTeamMembers` in src/lib/permissions.ts with unit tests, and the `teams` strings in both catalogues (spec US8; FR-041, FR-042; data-model.md §3, §5)
+- [X] T123 [US8] Use the assignable-users list for pickers: `useAssignableUsers` (`GET /api/users/assignable`, key `['users','assignable']`) in src/features/users/hooks.ts; `assigneeOptions` (Admin/PM: any active non-Admin user, TL: their team's members), `teamMemberCandidates` and the team-leader options (TeamLeader role, not on another team of the project) in src/lib/permissions.ts and TeamFormDialog; use them in AssigneeControl, TaskForm and TeamDetail; refresh project members after task and team changes; update tests/unit/permissions.test.ts (research R22; FR-017, FR-043)
+- [X] T124 [US8] Team member removal flow: `canRemoveTeamMembers` (Admin/PM only); `ApiError.openTasks` read from the 409 extension member in src/lib/api/client.ts; `useRemoveTeamMember({ userId, unassign })` sending `?openTasks=unassign`; the RemoveMemberDialog in TeamDetail (also leaves the project, PM only leaves the team, leader note, open-task list, "Unassign tasks and remove"); tests/flows/team-members.test.tsx and permissions tests (FR-043; data-model.md §5)
+- [X] T125 Adopt the five-status task workflow: `TASK_STATUSES`, `TASK_TRANSITIONS` and `isOpenTaskStatus` in src/lib/workflow.ts (status groups removed); override-close rule in `allowedTaskTargets`; `enums.taskStatus` reduced to New, ToDo ("To do"), Active, Resolved, Closed in both catalogues; regenerate src/lib/api/schema.d.ts; update tests/unit/workflow.test.ts, permissions tests, MSW fixtures and the US3 flow tests (data-model.md §4; FR-016)
+- [X] T126 Add the status theme src/lib/status-theme.ts (colour light/dark + icon per task and project status, validated palette, CSS variables emitted from src/app/layout.tsx), rebuild `StatusBadge` on PrimeReact Tag in src/components/ui/Badge.tsx, add src/components/ui/StatusDistribution.tsx (PrimeReact MeterGroup) and use it on the dashboard Tasks card and the project overview instead of the grouped breakdown; colour "Tasks by status" and "Projects by status" bars per status (research R21; FR-046)
+- [X] T127 [US7] Dashboard updates in src/features/dashboard/Dashboard.tsx, hooks.ts and src/components/charts/{BarChart,LineChart,options,types}.ts(x): remove `tasks-over-time` (hook, chart, strings, fixtures); show the personal panel (upcoming deadlines, logged time) for every role; add category/value axis titles to every chart (`dashboard.charts.<key>.categoryAxis` / `.valueAxis`); number-format only the value axis so the horizontal Workload chart no longer shows "NaN"; remove `dashboard.groups`; update tests/flows/us7-dashboard.test.tsx (research R9; FR-023)
+- [X] T128 [P] [US2] [US3] Status dialogs pre-select the current status: src/features/tasks/TaskStatusControl.tsx and src/features/projects/ProjectStatusControl.tsx show "<Status> (current)" first and keep Save disabled until another status is chosen (`currentOption` strings); update the US2 and US3 flow tests (FR-012, FR-016)
+- [X] T129 [US9] Add `@microsoft/signalr` and the notification bell: src/features/notifications/hooks.ts (`useInbox`, `useUnreadCount` with a 5-minute poll, `useMarkRead`, `useMarkAllRead`), src/features/notifications/NotificationBell.tsx in the app header (src/app/(app)/layout.tsx), notification query keys, and the `notifications` strings in both catalogues (FR-044)
+- [X] T130 [US9] Real-time delivery: src/features/notifications/connection.ts (one shared WebSocket per tab via the `/bff/hubs/notifications` rewrite in next.config.js, cookie auth, `skipNegotiation`, capped retries, graceful handling of "Failed to start the connection", development-only warning logger) and realtime.ts (cache refresh + toast per push); replace the earlier route-handler hub proxy with the rewrite; add src/app/bff/auth/session/route.ts (refresh when `pt_at` is missing, `/api/auth/me` probe with refresh-on-401, 401 session-ended, 502 when down) with tests/unit/bff/session-route.test.ts (research R19; contracts/bff.md; FR-045)
+- [X] T131 [P] Profile photo rules in src/features/profile/schemas.ts and Profile.tsx: `PHOTO_ACCEPT` (.png/.jpg/.jpeg/.webp + MIME types) on the picker, `photoProblem` (extension, MIME, 2 MB) before upload, and the service's 400 reason (`errors.file`) shown; tests/unit/photo-rules.test.ts and tests/flows/profile.test.tsx (FR-047)
+- [X] T132 Update the design documents in specs/003-web-ui-core/ (spec, data-model, plan, research, quickstart, contracts, checklist, this phase) to describe the implemented UI
+
+**Checkpoint**: The docs match the implemented UI; US8 and US9 are covered by quickstart.md.
+
+---
+
 ## Dependencies & Execution Order
 
 ### Phase Dependencies
@@ -509,6 +534,7 @@ of them. A project filter changes every card and chart together, and Clear reset
 
   If a story is built before the story that owns the file, create a minimal placeholder file.
 - **Polish (Phase 10)**: depends on every story in the release.
+- **Post-MVP (Phase 11)**: built after Phases 1–10 (listed by topic, not in build order; T121 later replaced the table first built in T122). T125 (five statuses) precedes T126 (status theme) and T127 (dashboard); T129 precedes T130.
 
 ### User Story Dependencies
 

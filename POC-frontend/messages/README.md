@@ -7,6 +7,8 @@ language.
 ## Arabic glossary (DRAFT — pending review by an Arabic speaker, task T112)
 
 Use these terms everywhere the concept appears. Change a term here first, then in `ar.json`.
+Tasks have five statuses (New, To do, Active, Resolved, Closed); the old In progress, In review,
+Blocked and Reopened statuses and the dashboard's status groups were removed on 2026-12-07.
 
 | Group | English | Arabic |
 |---|---|---|
@@ -22,12 +24,9 @@ Use these terms everywhere the concept appears. Change a term here first, then i
 | projectStatus | Archived | مؤرشف |
 | taskStatus | New | جديدة |
 | taskStatus | To do | للتنفيذ |
-| taskStatus | In progress | قيد التنفيذ |
-| taskStatus | In review | قيد المراجعة |
-| taskStatus | Blocked | متوقفة |
+| taskStatus | Active | نشطة |
 | taskStatus | Resolved | منجزة |
 | taskStatus | Closed | مغلقة |
-| taskStatus | Reopened | أُعيد فتحها |
 | priority | Low | منخفضة |
 | priority | Medium | متوسطة |
 | priority | High | عالية |
@@ -36,11 +35,6 @@ Use these terms everywhere the concept appears. Change a term here first, then i
 | dashboardScope | My projects | مشاريعي |
 | dashboardScope | My teams | فرقي |
 | dashboardScope | My work | عملي |
-| statusGroup | New | جديدة |
-| statusGroup | Active | نشطة |
-| statusGroup | Blocked | متوقفة |
-| statusGroup | Resolved | منجزة |
-| statusGroup | Closed | مغلقة |
 | term | Project | مشروع |
 | term | Task | مهمة |
 | term | Team | فريق |

@@ -26,25 +26,32 @@ invalid-link state without calling the service.
 | Route | Query (see data-model §6) | Story | Main service calls | Visible actions (data-model §3) |
 |---|---|---|---|---|
 | `/` | — | — | — | Redirects to `/dashboard` |
-| `/dashboard` | filters | US7 | `/api/dashboard/*` (summary + 7 chart endpoints) | Card click-through to task lists |
+| `/dashboard` | filters | US7 | `/api/dashboard/summary` + the chart endpoints for the caller's scope: `projects-by-status`, `tasks-by-status`, `tasks-by-priority`, `workload`, `effort`, `overdue-by-project` (managers) or `tasks-by-status`, `tasks-by-priority`, `time-summary` (Member). No `tasks-over-time` (removed 2026-12-07) | Card click-through to task lists |
 | `/projects` | `search`, `status`, `page` | US2 | `GET /api/projects` | "New project" (Admin) |
 | `/projects/new` | — | US2 | `GET /api/users?role=ProjectManager&isActive=true`, `POST /api/projects` | Admin only; others see the permission message |
-| `/projects/[projectId]` | `tab` = `overview` \| `tasks` \| `time`, plus task filters | US2, US3, US5 | `GET /api/projects/{id}`, `/members`, `/teams`, `/tasks`, `/time-summary` | Change status, archive, new task |
-| `/projects/[projectId]/tasks/new` | — | US3 | `/members`, `/teams`, `POST /api/projects/{id}/tasks` | Admin, PM, TL only |
-| `/tasks/[taskId]` | — | US3, US4, US5 | `GET /api/tasks/{id}`, `/history`, `/comments`, `/time-logs`, plus the project's `/members` and `/teams` | Status, assign, self-assign, edit, archive, comment, log time |
+| `/projects/[projectId]` | `tab` = `overview` \| `tasks` \| `teams` \| `time`, plus task filters | US2, US3, US5, US8 | `GET /api/projects/{id}`, `/members`, `/teams`, `/tasks`, `/time-summary`; `POST /api/projects/{id}/teams` | Change status, archive, new task; "New team" (Admin, PM) |
+| `/projects/[projectId]/tasks/new` | — | US3 | `/members`, `/teams`, `GET /api/users/assignable` (Admin/PM), `POST /api/projects/{id}/tasks` | Admin, PM, TL only |
+| `/tasks/[taskId]` | — | US3, US4, US5 | `GET /api/tasks/{id}`, `/history`, `/comments`, `/time-logs`, plus the project's `/members` and `/teams`, and `GET /api/users/assignable` (Admin/PM) | Status, assign, self-assign, edit, archive, comment, log time |
+| `/teams/[teamId]` | — | US8 (added 2026-12-07) | `GET /api/teams/{id}`, `GET /api/projects/{id}` and `/members`, `GET /api/users/assignable` (Admin/PM), `PUT /api/teams/{id}`, `POST /api/teams/{id}/archive`, `POST /api/teams/{id}/members`, `DELETE /api/teams/{id}/members/{userId}[?openTasks=unassign]` | Edit and archive (Admin, PM); add member (Admin, PM, the team's leader); remove member (Admin, PM; also removes them from the project; a 409 lists their open tasks and offers to unassign). Archived teams are read-only. A team the viewer cannot see shows not-found with a link back to Projects |
 | `/tasks/[taskId]/edit` | — | US3 | `GET /api/tasks/{id}`, `PUT /api/tasks/{id}` | Admin, PM, TL of the task's team |
 | `/my/tasks` | `includeDone`, `page` | US4 | `GET /api/tasks/mine` | Open a task |
 | `/my/available` | `page` | US4 | `GET /api/tasks/available`, `POST /api/tasks/{id}/self-assign` | "Take task" |
 | `/my/time` | `from`, `to`, `page` | US5 | `GET /api/time-logs`, `PUT/DELETE /api/time-logs/{id}` | Edit or delete own entries within 7 days |
 | `/admin/users` | `search`, `role`, `status`, `page` | Admin (added after the core slice) | `GET/POST /api/users`, `PUT/DELETE /api/users/{id}`, `PATCH /api/users/{id}/status`, `POST /api/users/{id}/invitation` | Invite, edit and change role, deactivate/reactivate; delete only a pending, unused invitation. Non-Admins get the permission message and no nav entry |
-| `/profile` | — | Any signed-in user (added after the core slice); linked from the account menu | `GET /api/auth/me`, `PUT /api/users/me/profile`, `POST /api/users/me/email`, `PUT/DELETE /api/users/me/photo`, `GET /api/users/{id}/photo`, `POST /api/auth/change-password` | Edit names, job title, phone, preferred language and optional-email preferences; upload/remove photo (JPEG/PNG/WebP ≤ 2 MB, multipart through the BFF); request an email change (confirmed from the link); change password, then sign in again with it so this device stays signed in |
+| `/profile` | — | Any signed-in user (added after the core slice); linked from the account menu | `GET /api/auth/me`, `PUT /api/users/me/profile`, `POST /api/users/me/email`, `PUT/DELETE /api/users/me/photo`, `GET /api/users/{id}/photo`, `POST /api/auth/change-password` | Edit names, job title, phone, preferred language and optional-email preferences; upload/remove photo (`.png`, `.jpg`, `.jpeg`, `.webp` ≤ 2 MB; the picker offers only those, the client checks extension/type/size before upload, and the service's 400 reason is shown; multipart through the BFF); request an email change (confirmed from the link); change password, then sign in again with it so this device stays signed in |
+
+**App shell (every app route)**: the top bar holds the notification bell (US9): `GET
+/api/notifications/unread-count` (also polled every 5 minutes), `GET /api/notifications?page=1&pageSize=10`
+while the panel is open, `PATCH /api/notifications/{id}/read`, `PATCH /api/notifications/read-all`,
+and the real-time socket `/bff/hubs/notifications` ([bff.md](./bff.md)). Selecting a notification
+opens its `actionRoute`.
 
 ## Legacy and template addresses
 
 | Address | Behaviour |
 |---|---|
 | `/auth/sign-in` (template) | Permanent redirect to `/sign-in` |
-| `/admin/*`, `/rtl/*` (template demos) | Not found (deleted). Arabic is served on the normal routes, not under `/rtl` |
+| `/admin/*` other than `/admin/users`, `/rtl/*` (template demos) | Not found (deleted). Arabic is served on the normal routes, not under `/rtl` |
 
 ## Email link mapping (service `Email:AppBaseUrl` + route)
 
@@ -68,6 +75,14 @@ Every data-loading region renders exactly one of:
 | error | A message with a Retry action |
 | not-found | A friendly page linking back to the list |
 | content | The data |
+
+Lists render through the shared `DataTable` and, when paged, `Pagination` (10 rows per page;
+research R18); wide tables scroll horizontally on small screens.
+
+An unexpected render error in a route is caught by the route group's error boundary
+(`(app)/error.tsx`, inside the shell, or `(public)/error.tsx`): "Something went wrong", "Try
+again" and "Go to the dashboard". Errors in the root layout fall back to `global-error.tsx`
+(fixed bilingual text). Raw error text is never shown (research R20).
 
 Every form shows:
 - field errors beside the field;

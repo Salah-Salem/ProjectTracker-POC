@@ -95,7 +95,7 @@ increment. Paths are relative to the repository root. `Api/` below means
 - [X] T033 [P] [US2] Create Team and TeamMember entities in src/ProjectTracker.Api/Domain/Entities/ per `data-model.md` Team.ProjectId, Team.Name, Team.Description, Team.TeamLeaderId, Team.IsArchived, Team.Version and TeamMember.TeamId, TeamMember.UserId, TeamMember.AddedById, TeamMember.IsActive; configure (unique per `data-model.md` Team.Name within project among non-archived teams; unique (TeamMember.TeamId, TeamMember.UserId)) and add migration `AddTeams`
 - [X] T034 [US2] Implement MembershipService in src/ProjectTracker.Api/Features/Projects/MembershipService.cs with endpoints in ProjectEndpoints.cs: list members with teams; add (Admin or PM; user must satisfy `data-model.md` AppUser.IsActive; duplicate 409; reactivate per ProjectMember.IsActive; notify `ProjectMemberAdded`; enqueue ProjectMembership email; audit); remove (Admin or PM; deactivate ProjectMember.IsActive and all TeamMember.IsActive in the project; clear Team.TeamLeaderId if they led a team; notify `ProjectMemberRemoved`; audit; open-task rule added in T048)
 - [X] T035 [US2] Extend AccessService in src/ProjectTracker.Api/Common/Access/AccessService.cs with `TeamLeaderOf` from Team.TeamLeaderId and `CanManageTeamMembers(team)` (Admin, project PM, or that team's leader)
-- [X] T036 [US2] Implement TeamService in src/ProjectTracker.Api/Features/Teams/TeamService.cs, TeamDtos.cs, TeamEndpoints.cs: list/create (Admin or PM), get detail (members; workload filled by T048/T059), update (Admin or PM; leader rule per `data-model.md` Team.TeamLeaderId; 409 on stale Team.Version), archive (Admin or PM), add/remove team members (`CanManageTeamMembers`; user must be an active project member; duplicate 409; notify `TeamMemberAdded`/`TeamMemberRemoved`)
+- [X] T036 [US2] Implement TeamService in src/ProjectTracker.Api/Features/Teams/TeamService.cs, TeamDtos.cs, TeamEndpoints.cs: list/create (Admin or PM), get detail (members; workload filled by T048/T059), update (Admin or PM; leader rule per `data-model.md` Team.TeamLeaderId; 409 on stale Team.Version), archive (Admin or PM), add/remove team members (`CanManageTeamMembers`; user must be an active project member; duplicate 409; notify `TeamMemberAdded`/`TeamMemberRemoved`) *(rules changed by T089, T091, T096: outsiders join via Admin/PM, one team per project, removal Admin/PM only and also leaves the project)*
 - [X] T037 [US2] Add teamCount to project detail in src/ProjectTracker.Api/Features/Projects/ProjectService.cs; run `dotnet test`; US1–US2 green
 
 ---
@@ -107,7 +107,7 @@ increment. Paths are relative to the repository root. `Api/` below means
 
 ### Tests (write first, must fail)
 
-- [X] T038 [P] [US3] Unit tests in tests/ProjectTracker.Tests/Unit/TaskWorkflowTests.cs for every row of `data-model.md` Task status transitions, override by Admin/PM only, Members only on own tasks, ResolvedAt set on Resolved and cleared on Reopened
+- [X] T038 [P] [US3] Unit tests in tests/ProjectTracker.Tests/Unit/TaskWorkflowTests.cs for every row of `data-model.md` Task status transitions, override by Admin/PM only, Members only on own tasks, ResolvedAt set on Resolved and cleared on Reopened *(statuses replaced by the five-status workflow in T097)*
 - [X] T039 [P] [US3] Unit tests in tests/ProjectTracker.Tests/Unit/AccessServiceTests.cs for the `data-model.md` "Derived rules" table: create/edit tasks, assign (TL own team only; assignee must be an active project member), change status, and "system role caps membership rights"
 - [X] T040 [P] [US3] Integration tests in tests/ProjectTracker.Tests/Integration/US3_TaskTests.cs covering spec US3 scenarios 1–9 plus: keys WEB-1, WEB-2 sequential; list filters (team, assignee incl. `me`/`none`, multi status/priority, due range), search by title and exact key, every sort option, paging; `/api/tasks/mine`; stale version 409; archive hides task from lists; due-date change notifies assignee; project close with open tasks 409 and Admin override succeeds; removing a member with open tasks 409 listing them and `openTasks=unassign` succeeds (spec US2 scenario 6); project detail taskCounts
 
@@ -115,7 +115,7 @@ increment. Paths are relative to the repository root. `Api/` below means
 
 - [X] T041 [P] [US3] Create WorkTask, TaskStatusHistory and TaskAssignmentHistory entities in src/ProjectTracker.Api/Domain/Entities/ per `data-model.md` WorkTask.ProjectId, WorkTask.TeamId, WorkTask.Number, WorkTask.Key, WorkTask.Title, WorkTask.Description, WorkTask.Status, WorkTask.Priority, WorkTask.AssigneeId, WorkTask.ReporterId, WorkTask.StartDate, WorkTask.DueDate, WorkTask.EstimatedMinutes, WorkTask.Labels, WorkTask.AllowSelfAssignment, WorkTask.ResolvedAt, WorkTask.IsArchived, WorkTask.Version, TaskStatusHistory (all fields incl. TaskStatusHistory.Note) and TaskAssignmentHistory (all fields incl. TaskAssignmentHistory.Kind)
 - [X] T042 [US3] Configure task entities in src/ProjectTracker.Api/Infrastructure/Persistence/Configurations/ (unique `data-model.md` WorkTask.Key; JSON WorkTask.Labels; indexes listed under WorkTask; lengths per WorkTask.Title, WorkTask.Description, TaskStatusHistory.Note) and add migration `AddTasks`
-- [X] T043 [P] [US3] Implement TaskWorkflow (incl. "open" status set) in src/ProjectTracker.Api/Domain/TaskWorkflow.cs and StatusGroups in Domain/StatusGroups.cs per `data-model.md` Task status transitions and spec US8 scenario 6
+- [X] T043 [P] [US3] Implement TaskWorkflow (incl. "open" status set) in src/ProjectTracker.Api/Domain/TaskWorkflow.cs and StatusGroups in Domain/StatusGroups.cs per `data-model.md` Task status transitions and spec US8 scenario 6 *(StatusGroups removed in T097)*
 - [X] T044 [US3] Extend AccessService in src/ProjectTracker.Api/Common/Access/AccessService.cs with `CanCreateTask(project, teamId)`, `CanEditTask`, `CanAssign(task, assignee)`, `CanChangeStatus(task, override)` per `data-model.md` Derived rules
 - [X] T045 [US3] Implement TaskService core in src/ProjectTracker.Api/Features/Tasks/TaskService.cs and TaskDtos.cs: create (key from Project.NextTaskNumber per `data-model.md` WorkTask.Key, research R8; validation per WorkTask.Title, WorkTask.Description, WorkTask.EstimatedMinutes, WorkTask.Labels, WorkTask.DueDate; team must belong to the project per WorkTask.TeamId; TL must use own team; initial history entry; optional assignee via assignment flow), get (404 out of scope; isOverdue), update (409 on stale WorkTask.Version; notify `TaskDueDateChanged` when due date changes), archive (WorkTask.IsArchived), list with filters/sort/search/paging, `mine`
 - [X] T046 [US3] Implement status change and assignment in src/ProjectTracker.Api/Features/Tasks/TaskService.cs: status via TaskWorkflow with TaskStatusHistory rows and WorkTask.ResolvedAt handling, notify `TaskStatusChanged`; assign/reassign/unassign with TaskAssignmentHistory rows, notifications `TaskAssigned`/`TaskReassigned`/`TaskUnassigned`, enqueue TaskAssignment/TaskReassignment emails; history query (status + assignment, oldest first)
@@ -130,7 +130,7 @@ increment. Paths are relative to the repository root. `Api/` below means
 ## Phase 6: User Story 4 - Members pick up and work on tasks (P2)
 
 **Goal**: Self-assignment, member status updates, comments.
-**Independent test**: Member self-assigns an eligible task, moves it to In Progress, comments; ineligible/other-project tasks refused; concurrent self-assign yields one winner.
+**Independent test**: Member self-assigns an eligible task, moves it to Active (In Progress before T097), comments; ineligible/other-project tasks refused; concurrent self-assign yields one winner.
 
 ### Tests (write first, must fail)
 
@@ -208,12 +208,12 @@ increment. Paths are relative to the repository root. `Api/` below means
 
 ### Tests (write first, must fail)
 
-- [X] T072 [P] [US8] Unit tests in tests/ProjectTracker.Tests/Unit/StatusGroupsTests.cs for the grouping in spec US8 scenario 6 (every TaskStatus maps to exactly one group; Blocked also reported separately)
+- [X] T072 [P] [US8] Unit tests in tests/ProjectTracker.Tests/Unit/StatusGroupsTests.cs for the grouping in spec US8 scenario 6 (every TaskStatus maps to exactly one group; Blocked also reported separately) *(deleted with StatusGroups in T097)*
 - [X] T073 [P] [US8] Integration tests in tests/ProjectTracker.Tests/Integration/US8_DashboardTests.cs covering spec US8 scenarios 1–6 with seeded data across two projects: summary per role (scope value), archived excluded, overdue and assignedToMe counts, each series endpoint's labels/values against manual counts, every filter (date range, project, team, assignee, status, priority), out-of-scope projectId filter yields empty results (no leak)
 
 ### Implementation
 
-- [X] T074 [US8] Implement DashboardService in src/ProjectTracker.Api/Features/Dashboard/DashboardService.cs: scoped project/task/time-log queries from AccessService + filters, summary (projects and tasks by StatusGroups, overdue, assignedToMe, Member upcomingDeadlines and loggedMinutesInRange), and series: projects-by-status, tasks-by-status, tasks-by-priority, tasks-over-time (created/completed per day), workload, effort (estimated vs logged per project), overdue-by-project, time-summary — all aggregated in SQL (research R14)
+- [X] T074 [US8] Implement DashboardService in src/ProjectTracker.Api/Features/Dashboard/DashboardService.cs: scoped project/task/time-log queries from AccessService + filters, summary (projects and tasks by StatusGroups, overdue, assignedToMe, Member upcomingDeadlines and loggedMinutesInRange), and series: projects-by-status, tasks-by-status, tasks-by-priority, tasks-over-time (created/completed per day), workload, effort (estimated vs logged per project), overdue-by-project, time-summary — all aggregated in SQL (research R14) *(tasks-over-time removed in T094; scopes revised in T095; StatusGroups replaced in T097)*
 - [X] T075 [US8] Map dashboard endpoints in src/ProjectTracker.Api/Features/Dashboard/DashboardEndpoints.cs per contracts/project-tracker-api.yaml (defaults: last 30 days); run `dotnet test`; all stories green
 
 ---
@@ -240,6 +240,24 @@ increment. Paths are relative to the repository root. `Api/` below means
 
 ---
 
+## Phase 13: Post-MVP changes (2026-12-06/07)
+
+Paths are relative to `POC-backend/` and use the current four-project layout (plan.md "Project Structure").
+
+- [X] T088 Update spec.md (Clarifications sessions 2026-12-06/07; US2/US3/US4/US6/US7/US8 scenarios; edge cases; FR-009, FR-014–FR-016, FR-019, FR-021, FR-022, FR-030, FR-035; new FR-039, FR-040; assumptions), data-model.md, plan.md, research.md (R13/R14/R16 revisions, new R18–R22), quickstart.md and checklists/requirements.md to match the implementation; contracts/project-tracker-api.yaml was updated with each change below
+- [X] T089 [US2] [US3] Assignment rules: `MembershipService.EnsureMemberAsync` (joins an active user to the project in the caller's save, with notification, membership email and audit); Admin/PM may assign a task (create or `PATCH assignee`) or add a team member from outside the project, Team Leaders keep the project-member / own-team rules, in src/ProjectTracker.Application/Features/Projects/MembershipService.cs, Features/Tasks/TaskService.Workflow.cs, Features/Teams/TeamService.cs; tests `Manager_AssignsUserOutsideProject_WhoJoinsTheProject` (Tasks/US3_TaskTests.cs), `TeamMembers_FromOutsideProject_JoinIt_WhenAddedByManager`, `TeamLeader_CannotAddUserOutsideProject` (Projects/US2_TeamTests.cs) (research R22)
+- [X] T090 [US2] `GET /api/users/assignable` (Admin or ProjectManager role; active non-Admin users with role, `AssignableUser`) in src/ProjectTracker.Application/Features/Users/UserService.cs, DTOs/UserDtos.cs and src/ProjectTracker.Api/Endpoints/Users/UserEndpoints.cs; test `AssignableUsers_AreActiveNonAdmins_ForAdminsAndManagersOnly` (FR-040)
+- [X] T091 [US2] Team leader: any active user with the TeamLeader role; one outside the project joins it and the team in the same request (`TeamService.ValidateLeaderAsync`); test `TeamLeader_MustBeActiveWithTeamLeaderRole_AndJoinsProjectIfOutside`
+- [X] T092 [US6] Real-time notifications: `NotificationHub` (`/hubs/notifications`, `INotificationClient.NotificationReceived`) and `RealtimeNotificationInterceptor` (push after a successful save) in src/ProjectTracker.Infrastructure/Realtime/, SignalR registration with string enums in Infrastructure/DependencyInjection.cs, `MapHub` in src/ProjectTracker.Api/Extensions/EndpointRouteBuilderExtensions.cs; comment notifications also go to the task team's leader and the commenter's team leaders (Features/Tasks/CommentService.cs); tests in tests/ProjectTracker.IntegrationTests/Notifications/RealtimeNotificationTests.cs (FR-039, research R18)
+- [X] T093 [US6] Hub authentication for the browser: `HubCookieAuthentication` (bearer `OnMessageReceived`; access-token cookie on `/hubs` paths only, no Authorization header, allowed Origin) wired in Infrastructure/Identity/IdentitySetup.cs; `Realtime:AccessTokenCookie` / `Realtime:AllowedOrigins` in appsettings*.json; hub `CloseOnAuthenticationExpiration`; test `SessionCookie_AuthenticatesHub_OnlyFromTheWebAppOrigin_AndOnlyOnHubPaths` (research R19)
+- [X] T094 [US8] Remove `/api/dashboard/tasks-over-time` (DashboardService, DashboardEndpoints, contract, US8/Infrastructure/Performance tests)
+- [X] T095 [US8] Dashboard scopes: PM also sees own tasks/time in other projects; every role's project scope includes projects with an assigned task; `upcomingDeadlines` and `loggedMinutesInRange` are the caller's own for every role (Features/Dashboard/DashboardService.cs); test `ProjectManager_AlsoSeesOwnTasks_InOtherProjects` (research R14)
+- [X] T096 [US2] Team membership: one non-archived team per user per project (leaders included, 409 naming the other team); removing a team member is Admin/PM only, also removes them from the project via `MembershipService.LeaveProjectAsync` (open-task 409 with `openTasks` extension unless `openTasks=unassign`; the project's PM only leaves the team) in Features/Teams/TeamService.cs, Features/Projects/MembershipService.cs, Endpoints/Teams/TeamEndpoints.cs; tests `RemovingTeamMember_AlsoRemovesThemFromTheProject`, `RemovingTeamMember_WithOpenTasks_Conflicts_UnlessUnassign`, `RemovingTheProjectManager_FromATeam_KeepsThemInTheProject`, `User_CanBeOnOnlyOneTeamPerProject_ButOnTeamsOfDifferentProjects`, `TeamLeader_CannotLeadATeam_WhileOnAnotherTeamOfTheProject` (research R22)
+- [X] T097 [US3] [US8] Five task statuses `New=0, ToDo=1, Active=2, Resolved=5, Closed=6` (src/ProjectTracker.Domain/Enums/Enums.cs), new transitions, `TaskWorkflow.Ordered`, reopen clears ResolvedAt (Domain/Specifications/TaskWorkflow.cs); delete StatusGroups and tests/ProjectTracker.UnitTests/Domain/StatusGroupsTests.cs; `TaskCounts`/`TaskCountsCard` with `toDo`, no `blocked`; `tasks-by-status` one bar per status; data migration `20261207120000_UnifyTaskStatuses`; tests updated in UnitTests/Domain/TaskWorkflowTests.cs and US3/US4/US6/US8 integration tests (research R21)
+- [X] T098 [US7] Profile photo rules in src/ProjectTracker.Application/Abstractions/FileStorage/PhotoRules.cs (extension .png/.jpg/.jpeg/.webp any case, signature must match, ≤ 2 MB, non-empty), `IPhotoStorage.SaveAsync` takes the declared type, ProfileService and `PUT /api/users/me/photo` pass the client file name; tests `Photo_AllowedExtension_WithMatchingContent_IsAccepted`, `Photo_DisallowedExtension_OrMismatchedContent_IsRefused` (Authentication/US7_AccountTests.cs) (research R20)
+
+---
+
 ## Dependencies & Execution Order
 
 ```text
@@ -250,7 +268,7 @@ Setup (T001–T004) → Foundational (T005–T020)
        ├→ US6 (T061–T066)
        └→ US7 (T067–T071)  [US7 depends only on Foundational + US1; can start after US1]
   → US8 (T072–T075) [needs US3 + US5 data]
-  → Polish (T076–T082)
+  → Polish (T076–T082) → Change request (T083–T087) → Post-MVP changes (T088–T098)
 ```
 
 - US1 → US2 → US3 are sequential: teams need projects, tasks need teams/members.

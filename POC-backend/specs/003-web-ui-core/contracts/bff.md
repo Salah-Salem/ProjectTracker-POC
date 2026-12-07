@@ -8,14 +8,14 @@ the spec 002 contract, unchanged.
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `PT_API_BASE_URL` | `http://localhost:5090` | Service origin. Only this origin is ever called |
+| `PT_API_BASE_URL` | `http://localhost:5112` (the service's launch-profile port) | Service origin. Only this origin is ever called. Also read by `next.config.js` at build time for the hub rewrite |
 | `PT_COOKIE_SECURE` | `true` unless `NODE_ENV=development` | Sets the `Secure` flag on the session cookies |
 
 ## Common request rules
 
 | Rule | On failure |
 |---|---|
-| Header `X-PT-Client: web` is required on every `/bff/*` request | `403` problem+json, `title: "Forbidden"` |
+| Header `X-PT-Client: web` is required on every `/bff/*` route-handler request (not on the `/bff/hubs/notifications` rewrite, whose `Origin` the service checks) | `403` problem+json, `title: "Forbidden"` |
 | Mutating methods (POST/PUT/PATCH/DELETE) need an `Origin` equal to the app's own origin | `403` |
 | Body: JSON only (`Content-Type: application/json`), max 1 MiB. Single exception: `PUT /bff/api/users/me/photo` takes `multipart/form-data`, max 2 MiB + 64 KiB | `415` / `413` |
 | Errors produced by the BFF itself | RFC 9457 problem+json, so the client handles every error the same way |
@@ -43,20 +43,36 @@ the spec 002 contract, unchanged.
 ## `POST /bff/auth/session`
 
 - **Purpose**: called right before the notification WebSocket (re)connects, so its handshake
-  carries a valid `pt_at`.
-- **Response**: `204` when `pt_at` is present, or after refreshing it from `pt_rt` (both cookies
-  re-issued). `401` + `X-Session-Ended: 1` when the session cannot be refreshed.
+  carries a `pt_at` the service accepts. The handshake goes through a rewrite and cannot refresh
+  the token itself.
+- **Guards**: the common `X-PT-Client` and same-origin `Origin` checks (it is a POST).
+- **Behaviour**:
+  1. `pt_at` missing: refresh from `pt_rt` (`POST /api/auth/refresh`); on success re-issue both
+     cookies and answer `204` without further checks; with no `pt_rt` or a failed refresh, answer
+     session-ended.
+  2. `pt_at` present: its mere presence is not trusted (the service may have restarted with new
+     keys, the user may be deactivated). The BFF probes `GET /api/auth/me` with it, using the same
+     refresh-once-on-401 logic as `/bff/api` (re-issuing both cookies if it refreshed).
+- **Responses**: `204` (`Cache-Control: no-store`) when the session is usable; `401` problem+json
+  + `X-Session-Ended: 1` (cookies cleared) when it cannot be refreshed; `502` problem+json
+  (`title: "Upstream unavailable"`) when the service cannot be reached or the probe fails for
+  another reason — not a session problem, so the client just retries later.
 
 ## `GET /bff/hubs/notifications` (WebSocket)
 
 - A Next.js `rewrites()` entry, not a route handler (route handlers cannot carry a WebSocket
-  upgrade). It is proxied unchanged to `{PT_API_BASE_URL}/hubs/notifications`.
+  upgrade; the route-handler proxy first tried at `/bff/hubs/notifications/[[...rest]]` was
+  removed). It is proxied unchanged to `{PT_API_BASE_URL}/hubs/notifications`, so the browser
+  talks directly to the service hub through the web app's origin.
+- Server event: `NotificationReceived` (one `Notification` payload).
 - One socket per tab: WebSockets only, `skipNegotiation`, so the browser makes exactly one request.
 - **Auth**: the service accepts the `pt_at` cookie as the bearer token on `/hubs/*` only, and only
   when `Origin` is in `Realtime:AllowedOrigins` (default: the origin of `Email:AppBaseUrl`).
   Tokens stay in httpOnly cookies.
 - The service closes the socket when the access token expires. The client calls
-  `/bff/auth/session` and reconnects.
+  `/bff/auth/session` and reconnects. Failed starts and drops are retried in the background
+  (0, 2, 5, 10, 30, 60 s, capped) and logged only as development warnings, never shown on the
+  page; a session-ended answer stops retrying (research R19).
 - Rewrites are fixed at build time, so `PT_API_BASE_URL` must be set for `next build`.
 
 ## `GET|POST|PUT|PATCH|DELETE /bff/api/{...path}`
@@ -97,7 +113,7 @@ forgot/reset password, confirm-email) go through the same route. They are sent w
 | 400 with `errors` | `ValidationError(fields)` | Field errors |
 | 403 | `Forbidden` | Inline permission message |
 | 404 | `NotFound` | Not-found page (on load) or toast (on action) |
-| 409 | `Conflict(detail)` | Conflict banner, "Load latest" |
+| 409 | `Conflict(detail, openTasks?)` | Conflict banner, "Load latest". `openTasks` (`[{ id, key, title }]`) is read from the RFC 9457 extension member of the same name when a member removal is refused; the remove dialog lists them |
 | 429 | `RateLimited` | "Too many attempts, try again later" |
 | 5xx / 502 / network | `Unavailable` | Error state with Retry, "Nothing was saved" |
 
@@ -112,4 +128,7 @@ The BFF must be tested for each of the following:
 - the CSRF header check and the Origin check;
 - each path-traversal rejection;
 - `Location` rewriting;
-- 502 on a network error.
+- 502 on a network error;
+- `/bff/auth/session`: refresh when `pt_at` is missing, the `/api/auth/me` probe with
+  refresh-on-401, session-ended when refresh fails, 502 when the service is down, and the client
+  guards (tests/unit/bff/session-route.test.ts).
