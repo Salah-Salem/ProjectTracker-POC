@@ -6,15 +6,23 @@ using ProjectTracker.Application.Features.Notifications.DTOs;
 namespace ProjectTracker.Infrastructure.Realtime;
 
 /// <summary>
-/// Pushes every notification over SignalR once it has been committed, so a push never announces
-/// something that was rolled back. The stored row stays the source of truth: a push that fails or
-/// finds no open connection is only logged, and the browser catches up from the inbox API.
+/// Sends real-time pushes once a change has been committed, so a push never announces something that
+/// was rolled back:
+/// <list type="bullet">
+///   <item>every new notification, to its recipient;</item>
+///   <item>"comments changed" for every task whose comments were added, edited or deleted (soft delete
+///   is an update), to the connections watching that task (<see cref="NotificationHub.WatchTask"/>).</item>
+/// </list>
+/// Catching this at SaveChanges means every write path is covered without the services knowing about
+/// SignalR. The stored rows stay the source of truth: a push that fails or finds no open connection is
+/// only logged, and the browser catches up over the REST API.
 /// </summary>
-public sealed class RealtimeNotificationInterceptor(
+public sealed class RealtimeInterceptor(
     IHubContext<NotificationHub, INotificationClient> hub,
-    ILogger<RealtimeNotificationInterceptor> logger) : SaveChangesInterceptor
+    ILogger<RealtimeInterceptor> logger) : SaveChangesInterceptor
 {
     private readonly List<Notification> pending = [];
+    private readonly HashSet<int> changedCommentTasks = [];
 
     public override InterceptionResult<int> SavingChanges(DbContextEventData eventData, InterceptionResult<int> result)
     {
@@ -42,12 +50,18 @@ public sealed class RealtimeNotificationInterceptor(
         return result;
     }
 
-    public override void SaveChangesFailed(DbContextErrorEventData eventData) => pending.Clear();
+    public override void SaveChangesFailed(DbContextErrorEventData eventData) => Discard();
 
     public override Task SaveChangesFailedAsync(DbContextErrorEventData eventData, CancellationToken cancellationToken = default)
     {
-        pending.Clear();
+        Discard();
         return Task.CompletedTask;
+    }
+
+    private void Discard()
+    {
+        pending.Clear();
+        changedCommentTasks.Clear();
     }
 
     private void Capture(DbContext? context)
@@ -56,9 +70,36 @@ public sealed class RealtimeNotificationInterceptor(
         pending.AddRange(context.ChangeTracker.Entries<Notification>()
             .Where(e => e.State == EntityState.Added)
             .Select(e => e.Entity));
+        foreach (var entry in context.ChangeTracker.Entries<TaskComment>())
+            if (entry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
+                changedCommentTasks.Add(entry.Entity.TaskId);
     }
 
     private async Task PushPendingAsync()
+    {
+        await PushNotificationsAsync();
+        await PushCommentChangesAsync();
+    }
+
+    private async Task PushCommentChangesAsync()
+    {
+        if (changedCommentTasks.Count == 0) return;
+        var taskIds = changedCommentTasks.ToList();
+        changedCommentTasks.Clear();
+        foreach (var taskId in taskIds)
+        {
+            try
+            {
+                await hub.Clients.Group(NotificationHub.TaskGroup(taskId)).CommentsChanged(taskId);
+            }
+            catch (Exception ex)
+            {
+                logger.LogWarning(ex, "Real-time push of comment changes on task {TaskId} failed", taskId);
+            }
+        }
+    }
+
+    private async Task PushNotificationsAsync()
     {
         if (pending.Count == 0) return;
         var batch = pending.ToList();

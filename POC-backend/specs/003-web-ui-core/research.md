@@ -470,6 +470,14 @@ project's `AGENTS.md`), spec 002's contract and data model, and the backend's co
   - **On a push** (`NotificationReceived`): invalidate the inbox and the related task/project
     caches (data-model §7) and show an info toast. On (re)connect, refetch the inbox to catch up.
     The unread count also polls every 5 minutes in case the socket is down.
+  - **Live comments** (added 2026-12-07, FR-048): `watchTask(taskId, onChanged)` in
+    connection.ts, used by `useTaskComments`. The first view of a task joins the service group
+    (`WatchTask`), the last one leaves it (`UnwatchTask`); a per-connection "joined" set, emptied
+    when a connection starts or reconnects, makes each join happen exactly once. On
+    `CommentsChanged(taskId)` the thread's query (`qk.taskCommentsAll`) is invalidated; after a
+    reconnect every watched task is joined again (groups belong to one connection) and refetched.
+    The push has no content, so each viewer's refetch carries their own `canEdit` flags. Tests run
+    against a fake `@microsoft/signalr` (tests/signalr.ts) so the real connection code is covered.
 - **Rationale**: Keeps FR-006 (no tokens in scripts) without a CORS change, and avoids polling
   load. A rewrite is the only Next.js mechanism that proxies a WebSocket upgrade.
 - **Alternatives**: Access token in the query string (exposes the token in logs); a custom Node

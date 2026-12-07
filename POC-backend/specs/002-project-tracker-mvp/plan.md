@@ -121,7 +121,7 @@ src/
 │   ├── Email/Templates/               # *.html (embedded) + EmailTemplateRenderer
 │   ├── Email/Services/                # EmailOutbox, FileEmailSender, SmtpEmailSender
 │   ├── Notifications/                 # NotificationPublisher
-│   ├── Realtime/                      # NotificationHub, RealtimeNotificationInterceptor, HubCookieAuthentication (R18, R19)
+│   ├── Realtime/                      # NotificationHub (+ WatchTask/UnwatchTask), RealtimeInterceptor, HubCookieAuthentication (R18, R19)
 │   ├── BackgroundJobs/                # OutboxDispatcher, DueDateReminderJob
 │   ├── FileStorage/                   # PhotoStorage
 │   ├── Services/                      # HttpCurrentUser

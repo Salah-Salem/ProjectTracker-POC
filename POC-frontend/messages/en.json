@@ -761,11 +761,7 @@
       "remove": "Remove photo",
       "rules": "PNG, JPG, JPEG or WebP (.png, .jpg, .jpeg, .webp), up to 2 MB.",
       "uploaded": "Your photo was updated.",
-      "removed": "Your photo was removed.",
-      "errors": {
-        "type": "Choose a .png, .jpg, .jpeg or .webp image.",
-        "size": "The photo must be 2 MB or smaller."
-      }
+      "removed": "Your photo was removed."
     },
     "details": {
       "title": "Personal details",

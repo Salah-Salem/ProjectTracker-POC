@@ -38,7 +38,10 @@ notifications connect to `/bff/hubs/notifications`, which `next.config.js` rewri
 service's SignalR hub; the hub reads the `pt_at` cookie and only accepts origins listed in the
 service's `Realtime:AllowedOrigins` (`http://localhost:3000` in Development). Before connecting,
 the app calls `/bff/auth/session` to make sure the session is valid; if the connection still
-fails, the bell keeps working from the API and retries quietly. In Development,
+fails, the bell keeps working from the API and retries quietly. Task pages use the same socket for
+live comments: `watchTask` (in `features/notifications/connection.ts`) joins the task on the
+service, and every `CommentsChanged` push refetches the thread. Profile photos are validated by the
+service only; the picker's `accept` is just a hint. In Development,
 the service's `Email:AppBaseUrl` is `http://localhost:3000`, so email links open this app.
 Emails are written as `.eml` files under `POC-backend/src/ProjectTracker.Api/App_Data/mail/`.
 

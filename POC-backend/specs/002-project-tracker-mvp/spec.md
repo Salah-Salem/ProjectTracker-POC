@@ -69,6 +69,10 @@ scoped to its §15 MVP.
   Active → To Do/Resolved; Resolved → Closed/Active (reopen); Closed → Active (reopen). Admins and
   the project's Project Manager can still force Closed. There is no status grouping any more: cards
   and charts count each status separately (no Blocked counter).
+- Q: Should comments appear live for others viewing the same task? → A: Yes. A client looking at a
+  task can ask to watch it over the notification hub (only if it may see the task); whenever a
+  comment on that task is added, edited or deleted, every watcher is told at once (only the task id
+  is sent; clients refetch the comments, so each viewer gets their own rights) (FR-041).
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -531,6 +535,10 @@ tasks, deadlines and time; confirm filters narrow every card and chart consisten
   NOT fail the business action, and the stored notification remains the source of truth.
 - **FR-040**: Admins and Project Managers MUST be able to list the users they can pick as
   assignees or team members (active, non-Admin users, with their role).
+- **FR-041**: System MUST let an authenticated real-time connection watch a task it is allowed to
+  see (refusing unknown or unauthorized tasks) and MUST tell every watcher, right after the change
+  is committed, when a comment on that task is added, edited or deleted. The message MUST carry only
+  the task id, never comment content.
 
 ### Key Entities
 

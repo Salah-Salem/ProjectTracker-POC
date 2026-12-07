@@ -5,6 +5,8 @@ import { server } from './msw/server';
 import { resetState } from './msw/handlers';
 
 vi.mock('next/navigation', async () => (await import('./navigation')).navigationMock);
+// No WebSocket server under jsdom: the app's real-time code runs on a controllable fake (tests/signalr.ts).
+vi.mock('@microsoft/signalr', async () => await import('./signalr'));
 
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
 afterEach(() => {

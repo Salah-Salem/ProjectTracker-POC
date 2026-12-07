@@ -215,7 +215,7 @@ POC-frontend/
 │   │   ├── teams/                  # ProjectTeams tab, TeamDetail, TeamFormDialog, hooks (US8)
 │   │   ├── notifications/          # NotificationBell, hooks, connection.ts (SignalR), realtime.ts (US9)
 │   │   ├── users/                  # Admin user list + useAssignableUsers
-│   │   └── profile/                # profile page, photo rules (photoProblem)
+│   │   └── profile/                # profile page (photo validated by the service only)
 │   ├── components/                 # shared UI kept/adapted from the theme
 │   │   ├── shell/                  # AppShell, Sidebar, Topbar, MobileNav, UserMenu, LanguageSwitcher, ThemeToggle
 │   │   ├── errors/ErrorFallback.tsx    # shared error-boundary fallback (R20)

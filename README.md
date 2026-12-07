@@ -36,7 +36,7 @@ Browser ──► Next.js web app (:3000) ──/bff/api/*──► ASP.NET Core
   (reopen); Closed → Active (reopen). Admins and the project's PM can force Closed.
 - **Time tracking:** log time per task, edit your own entries, personal and project time summaries.
 - **Notifications:** in-app notification center with unread count, pushed live over SignalR
-  (`/hubs/notifications`), plus emails (assignment, invitation, password reset, due-date
+  (`/hubs/notifications`); comments on an open task page also update live for everyone viewing it, plus emails (assignment, invitation, password reset, due-date
   reminders…) sent through an outbox with retries.
 - **Dashboard:** summary cards (with a per-status task distribution) and charts for projects/tasks
   by status and priority, workload, effort and time, all with axis titles, scoped to what the

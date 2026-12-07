@@ -104,8 +104,13 @@ listed in contracts/ui-routes.md and are not re-specified here beyond the photo 
   screens), and no pager when everything fits on one page. A team's member table is not paged. On
   small screens tables scroll horizontally instead of turning into cards (FR-040).
 - Q: What photos can a user upload? → A: PNG, JPG/JPEG or WebP (`.png`, `.jpg`, `.jpeg`, `.webp`),
-  up to 2 MB. The file picker offers only those types, the app checks extension, type and size
-  before uploading, and when the service refuses a file its reason is shown (FR-047).
+  up to 2 MB, validated by the service only (decided later on 2026-12-07; supersedes an earlier
+  client-side check). The file picker opens on those types as a hint, every chosen file is
+  uploaded, and when the service refuses one its reason is shown (FR-047).
+- Q: Should comments appear live? → A: Yes. While a task page is open, comments added, edited or
+  deleted by anyone (or by the same user in another tab) appear without reloading. The page watches
+  the task over the notification connection and refetches the thread when told it changed; after a
+  reconnect it watches again and refetches to catch up (FR-048).
 - Correction: these amendments needed service changes (an assignable-users list, the team-member
   removal rules, the five-status workflow, removal of the over-time chart, the role-wide personal
   dashboard panel and the notification hub). They were made in the service under spec 002; the
@@ -441,6 +446,8 @@ and is marked read; stop the service briefly and confirm no error appears and th
    count updates, a short message appears and the related screens refresh, without reloading.
 4. **Given** the real-time connection cannot be established or drops, **When** the user keeps
    working, **Then** no error is shown on the page and the connection is retried in the background.
+5. **Given** two users with the same task page open, **When** one adds, edits or deletes a comment,
+   **Then** the other sees the change in the comment thread without reloading (FR-048).
 
 ---
 
@@ -664,9 +671,12 @@ and is marked read; stop the service briefly and confirm no error appears and th
   used consistently in badges, the status distribution bar and status charts; the five task
   statuses MUST be shown in workflow order, and the task split MUST be shown as one bar with a
   legend giving each status's count and share.
-- **FR-047**: The profile photo upload MUST offer only `.png`, `.jpg`, `.jpeg` and `.webp` files,
-  MUST check extension, type and the 2 MB limit before uploading, and MUST show the service's
-  reason when it refuses a file.
+- **FR-047**: The profile photo picker SHOULD open on `.png`, `.jpg`, `.jpeg` and `.webp` files;
+  the app MUST NOT validate the file itself (the service is the only judge) and MUST show the
+  service's reason when it refuses a file.
+- **FR-048**: An open task page MUST show comment changes made by anyone (added, edited, deleted)
+  without reloading, MUST catch up after a lost connection, and MUST keep working over plain
+  requests when the real-time connection is unavailable.
 
 ### Key Entities
 

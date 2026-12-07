@@ -1,10 +1,12 @@
 'use client';
 
+import { useEffect } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, unwrap } from 'lib/api/client';
 import { invalidate } from 'lib/api/invalidate';
 import { qk } from 'lib/api/query-keys';
 import type { CreateTaskRequest, Priority, Task, TaskStatus, UpdateTaskRequest } from 'lib/api/types';
+import { watchTask } from 'features/notifications/connection';
 
 export const TASK_PAGE_SIZE = 10;
 export const TASK_SORTS = ['key', 'dueDate', 'priority', 'status', 'createdAt'] as const;
@@ -65,10 +67,22 @@ export function useTaskHistory(taskId: number) {
 }
 
 export function useTaskComments(taskId: number) {
+  useLiveTaskComments(taskId);
   return useQuery({
     queryKey: qk.taskComments(taskId),
     queryFn: () => unwrap(api.GET('/api/tasks/{taskId}/comments', { params: { path: { taskId }, query: { page: 1, pageSize: 100 } } })),
   });
+}
+
+/**
+ * Keeps the thread live while it is on screen: when anyone adds, edits or deletes a comment on this
+ * task (another user, or this user in another tab), the service pushes "comments changed" over the
+ * shared notification socket and the thread refetches. The push carries only the task id; the
+ * refetch goes through the API, so each viewer gets their own "can edit" flags.
+ */
+function useLiveTaskComments(taskId: number) {
+  const qc = useQueryClient();
+  useEffect(() => watchTask(taskId, () => void qc.invalidateQueries({ queryKey: qk.taskCommentsAll(taskId) })), [qc, taskId]);
 }
 
 /** Puts the returned task in the cache and invalidates what depends on it (data-model.md §7). */

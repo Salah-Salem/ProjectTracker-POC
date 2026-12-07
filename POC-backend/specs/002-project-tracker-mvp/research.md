@@ -198,6 +198,15 @@ constitution (v1.0.0) is binding.
   `NotificationPublisher` before save — could push notifications whose transaction fails.
 - **Note**: the hub is not a REST endpoint, so it is not listed in
   `contracts/project-tracker-api.yaml`.
+- **Revised 2026-12-07 (live comments, FR-041)**: the hub also takes client calls
+  `WatchTask(taskId) → bool` and `UnwatchTask(taskId)`. `WatchTask` reuses `AccessService` (built
+  from the connection's user, whose role `ActiveUserMiddleware` refreshed on the connect request)
+  and joins the SignalR group `task:{id}` only when the caller can see the task. The interceptor,
+  renamed `RealtimeInterceptor`, also records the task id of every added/modified/deleted
+  `TaskComment` (soft delete is a modification) and, after the save, sends
+  `CommentsChanged(taskId)` to that group. Only the id is sent because `CommentResponse.CanEdit` is
+  per viewer; clients refetch over REST. Someone who loses access while watching gets at most a bare
+  task id, and their refetch is refused. Tests: `Notifications/RealtimeCommentTests.cs`.
 
 ## R19. Hub authentication from the browser (2026-12-06)
 - **Decision**: The hub uses the same bearer scheme as the API. Non-browser clients send

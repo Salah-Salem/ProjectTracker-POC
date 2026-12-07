@@ -224,11 +224,12 @@ Indexes: (ProjectId, Status), AssigneeId, DueDate, CreatedAt, Key (unique).
 | CreatedAt | DateTime | Index (RecipientId, ReadAt, CreatedAt) |
 | ReadAt | DateTime? | Null = unread |
 
-Real-time delivery (FR-039, research R18): `RealtimeNotificationInterceptor` (EF Core
+Real-time delivery (FR-039, research R18): `RealtimeInterceptor` (EF Core
 `SaveChangesInterceptor`) captures Notification rows in state Added before a save and, only after
 the save succeeds, sends each one as a `NotificationResponse` to SignalR user `RecipientId` via
 `NotificationHub.NotificationReceived`; a failed save discards them and a failed push is only
-logged. No schema change.
+logged. No schema change. The same interceptor sends `CommentsChanged(taskId)` to the hub group
+`task:{id}` after any TaskComment of that task is added, edited or soft-deleted (FR-041).
 
 ### DueReminder
 | Field | Type | Rules |

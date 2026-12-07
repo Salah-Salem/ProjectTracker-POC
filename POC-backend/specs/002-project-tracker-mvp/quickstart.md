@@ -47,6 +47,7 @@ send it as `Authorization: Bearer <token>`.
 | 12 | US5 | As Member `POST /api/tasks/{id}/time-logs` 90 min today; then 0 min; then tomorrow | 201 and task `loggedMinutes` = 90; 400; 400 |
 | 13 | US6 | As assignee `GET /api/notifications/unread-count`, then `PATCH /api/notifications/read-all` | count ≥ 1, then 0 |
 | 13a | US6 | Connect a SignalR client to `/hubs/notifications` with the assignee's bearer token (anonymous attempt first), then assign them another task | anonymous connection refused; `NotificationReceived` arrives with the stored notification |
+| 13b | US4 | Connect SignalR clients as the PM and a member, call `WatchTask(taskId)` on both (and as an outsider), then post, edit and delete a comment | `true` for the PM and member, `false` for the outsider; each change sends `CommentsChanged(taskId)` to the watchers only |
 | 14 | US7 | `POST /api/auth/forgot-password` for an existing and a made-up email; use the reset link twice | identical 202s; 204 then 400 |
 | 15 | US7 | 5 bad passwords then the correct one | 401 (locked for 15 min) |
 | 15b | US7 | `PUT /api/users/me/photo` with `me.PNG` (real PNG), `me.gif`, `me.webp` containing PNG bytes, an empty file, a 3 MB PNG | 204; then 400 on `file` for each of the others |

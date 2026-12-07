@@ -429,7 +429,10 @@ duplicate events.
 > **As implemented:** notifications are also pushed live over SignalR
 > (hub `/hubs/notifications`, authenticated by the `pt_at` cookie from
 > origins in `Realtime:AllowedOrigins`); the list and unread count stay
-> available over REST, so a lost connection only delays updates.
+> available over REST, so a lost connection only delays updates. The same
+> hub keeps open task pages live: a client calls `WatchTask(taskId)`
+> (allowed only if it can see the task) and receives `CommentsChanged`
+> whenever a comment on that task is added, edited or deleted.
 
 ### 4.9 Email Notifications
 

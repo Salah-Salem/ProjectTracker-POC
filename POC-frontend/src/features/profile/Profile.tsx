@@ -57,7 +57,7 @@ function PhotoSection({ user }: { user: User }) {
     if (input.current) input.current.value = '';
     if (!file) return;
     setError(null);
-    const problem = photoProblem(file);
+    // const problem = photoProblem(file);
     // if (problem) return setError({ messageKey: problem });
     upload.mutate(file, {
       onSuccess: () => toast.success('profile.photo.uploaded'),

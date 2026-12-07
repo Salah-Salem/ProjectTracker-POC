@@ -147,7 +147,7 @@ text colour, never the status colour (FR-031, FR-046).
 | Team (create / edit) | name 1–100, description ≤ 1000 (character counter), teamLeaderId (optional; options per §3 "Team leader options"), version (edit) |
 | Add team member | userId (required; options from `teamMemberCandidates`) |
 | Remove team member | confirmation only; after a 409 with `openTasks`, the confirm repeats the request with `?openTasks=unassign` |
-| Profile photo | one file: extension `.png`, `.jpg`, `.jpeg` or `.webp`; a reported MIME type, if any, `image/png`, `image/jpeg` or `image/webp`; ≤ 2 MB (`photoProblem`). The picker's `accept` lists the same extensions and MIME types. The service also checks the content; its 400 reason (`errors.file`) is shown |
+| Profile photo | one file, not checked by the app (FR-047): every chosen file is uploaded and the service's 400 reason (`errors.file`: extension, content type or size) is shown. The picker's `accept` (.png/.jpg/.jpeg/.webp + MIME types) is only a hint |
 
 Validation messages: schemas emit **message keys** (namespace `validation`, for example
 `validation.required` or `validation.maxLength {max}`), never text. `Field` translates them in the

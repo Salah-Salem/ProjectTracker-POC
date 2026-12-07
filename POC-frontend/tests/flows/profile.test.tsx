@@ -120,22 +120,15 @@ describe('My profile', () => {
     await waitFor(() => expect(nav.url()).toBe('/sign-in?reason=password-reset'));
   });
 
-  it('uploads and removes the photo, rejecting other file types first', async () => {
+  it('uploads and removes the photo', async () => {
     const { user } = renderApp(<Profile />, { url: '/profile', role: 'member' });
     const photo = await screen.findByRole('region', { name: 'Photo' });
     const input = screen.getByTestId('photo-input');
     expect(within(photo).queryByRole('img')).not.toBeInTheDocument();
 
-    // The picker filters by `accept`, but a drop or another browser may still hand over a PDF.
     // jsdom's FormData/File can't be read by Node's fetch; use Node's, as a browser would use its own.
     vi.stubGlobal('FormData', (await new Response(new URLSearchParams('a=1')).formData()).constructor);
-    const pick = (file: object) => fireEvent.change(input, { target: { files: [file] } });
-    pick(new File(['%PDF'], 'cv.pdf', { type: 'application/pdf' }));
-    expect(await within(photo).findByText('Choose a .png, .jpg, .jpeg or .webp image.')).toBeInTheDocument();
-    pick(new File([new Uint8Array(2 * 1024 * 1024 + 1)], 'big.png', { type: 'image/png' }));
-    expect(await within(photo).findByText('The photo must be 2 MB or smaller.')).toBeInTheDocument();
-
-    pick(new NodeFile([new Uint8Array([137, 80, 78, 71])], 'me.png', { type: 'image/png' }));
+    fireEvent.change(input, { target: { files: [new NodeFile([new Uint8Array([137, 80, 78, 71])], 'me.png', { type: 'image/png' })] } });
     expect(await screen.findByText('Your photo was updated.')).toBeInTheDocument();
     expect(await within(photo).findByRole('img', { name: 'Photo of Mona Member' })).toHaveAttribute('src', expect.stringMatching(/^data:image\/png;base64,/));
     expect(mona().hasPhoto).toBe(true);
@@ -146,30 +139,30 @@ describe('My profile', () => {
     expect(within(photo).getByRole('button', { name: 'Upload photo' })).toBeInTheDocument();
   });
 
-  it('limits the picker to .png/.jpg/.jpeg/.webp and shows why the service refused a photo', async () => {
+  it('leaves photo validation to the service: every file is sent and its reason is shown', async () => {
+    // The service's PhotoRules messages, in the order the files below are picked.
+    const reasons = ['Only .png, .jpg, .jpeg or .webp files are accepted.', 'The photo must be 2 MB or smaller.', "The file's content does not match its extension."];
     let uploads = 0;
     server.use(
-      http.put(`${BFF}/users/me/photo`, () => {
-        uploads++;
-        return problem(400, { title: 'One or more validation errors occurred.', errors: { file: ["The file's content does not match its extension."] } });
-      }),
+      http.put(`${BFF}/users/me/photo`, () => problem(400, { title: 'One or more validation errors occurred.', errors: { file: [reasons[uploads++]] } })),
     );
     renderApp(<Profile />, { url: '/profile', role: 'member' });
     const photo = await screen.findByRole('region', { name: 'Photo' });
     const input = screen.getByTestId('photo-input');
+    // `accept` only makes the picker open on images; it is not a check.
     expect(input).toHaveAttribute('accept', '.png,.jpg,.jpeg,.webp,image/jpeg,image/png,image/webp');
 
     vi.stubGlobal('FormData', (await new Response(new URLSearchParams('a=1')).formData()).constructor);
-    const pick = (file: object) => fireEvent.change(input, { target: { files: [file] } });
-    // An image type that is not allowed never reaches the service.
-    pick(new File(['GIF89a'], 'anim.gif', { type: 'image/gif' }));
-    expect(await within(photo).findByText('Choose a .png, .jpg, .jpeg or .webp image.')).toBeInTheDocument();
-    expect(uploads).toBe(0);
+    const pick = (name: string, type: string, bytes = 4) => fireEvent.change(input, { target: { files: [new NodeFile([new Uint8Array(bytes)], name, { type })] } });
 
-    // An allowed name is sent; the service's reason is shown, since the picker has no field to highlight.
-    pick(new NodeFile([new Uint8Array([137, 80, 78, 71])], 'Me.JPEG', { type: 'image/jpeg' }));
+    pick('anim.gif', 'image/gif');
+    expect(await within(photo).findByText(/Only \.png, \.jpg, \.jpeg or \.webp files are accepted/)).toBeInTheDocument();
+    pick('big.png', 'image/png', 2 * 1024 * 1024 + 1);
+    expect(await within(photo).findByText(/2 MB or smaller/)).toBeInTheDocument();
+    pick('Me.JPEG', 'image/jpeg');
     expect(await within(photo).findByText(/content does not match its extension/)).toBeInTheDocument();
-    expect(uploads).toBe(1);
+    expect(uploads).toBe(3);
+    expect(mona().hasPhoto).toBe(false);
   });
 
   it('saves email notification preferences', async () => {

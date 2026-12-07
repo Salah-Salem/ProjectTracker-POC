@@ -137,11 +137,14 @@ dotnet test ProjectTracker.slnx   # unchanged service, still green
    as read" clears the badge.
 3. Stop the service for a minute, then start it. [No error is shown on the page; the bell
    reconnects on its own.]
+4. Open the same task in both browsers. Add, edit and delete a comment in one. [Each change appears
+   in the other browser's comment thread without reloading.]
 
 **Profile photo**
-1. `/profile` → Upload photo. [The picker offers only .png, .jpg, .jpeg and .webp files.] Pick a
-   GIF or a file over 2 MB. [An error next to the photo; nothing is uploaded.] Rename a text file
-   to `.png` and upload it. [The service's reason is shown.]
+1. `/profile` → Upload photo. [The picker opens on .png, .jpg, .jpeg and .webp files.] Choose
+   "All files" and pick a GIF, then a file over 2 MB, then a text file renamed to `.png`. [Each is
+   uploaded and refused by the service; its reason is shown next to the photo.] Upload a real PNG.
+   [The photo updates.]
 
 **Languages (FR-033–FR-038)**
 1. In a fresh browser profile with Arabic as the preferred language, open `/sign-in`. [Arabic,
