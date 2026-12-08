@@ -404,7 +404,9 @@
       "edited": "معدَّل",
       "deleteTitle": "حذف التعليق؟",
       "deleteBody": "سيُحذف هذا التعليق لدى الجميع.",
-      "deleteConfirm": "حذف التعليق"
+      "deleteConfirm": "حذف التعليق",
+      "mentionHint": "اكتب @ للإشارة إلى شخص",
+      "mentionList": "الأشخاص الممكن الإشارة إليهم"
     }
   },
   "myWork": {

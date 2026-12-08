@@ -35,6 +35,7 @@ public enum NotificationType
     TaskDueSoon,
     TaskOverdue,
     ProjectManagerAssigned,
+    TaskMentioned,
 }
 
 public enum EmailCategory

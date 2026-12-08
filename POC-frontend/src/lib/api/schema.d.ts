@@ -3163,6 +3163,7 @@ export interface components {
             id: number;
             taskId: number;
             author: components["schemas"]["UserSummary"];
+            /** @description Plain text; mentions use the markup @[Display Name](userId). Mentioned project members get a TaskMentioned notification. */
             content: string;
             /** Format: date-time */
             createdAt: string;

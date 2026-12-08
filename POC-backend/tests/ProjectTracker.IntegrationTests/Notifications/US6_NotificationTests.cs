@@ -169,6 +169,32 @@ public class US6_NotificationTests(TrackerFactory factory) : IClassFixture<Track
         }
     }
 
+    [Fact]
+    public async Task Mentions_NotifyMentionedProjectMembersOnce_AndIgnoreOutsiders()
+    {
+        var s = await SetupAsync();
+        var (alice, aliceClient) = await MemberAsync(s);
+        var (bob, _) = await MemberAsync(s);
+        var (carol, _) = await MemberAsync(s);
+        var (outsider, _) = await factory.CreateUserClientAsync(SystemRole.Member);
+        var task = await CreateTaskAsync(s.PmClient, s.Project.Id, new { title = "Mentions", assigneeId = bob.Id });
+
+        var content = $"@[Bob]({bob.Id}) and @[Out]({outsider.Id}) and @[Me]({alice.Id}) please check, @[Bob]({bob.Id})";
+        var comment = await (await aliceClient.PostAsJsonAsync($"/api/tasks/{task.Id}/comments", new { content })
+            .ShouldBe(HttpStatusCode.Created)).ReadAsync<CommentResponse>();
+        Assert.Equal(content, comment.Content);
+
+        // Bob (assignee) is mentioned: one mention, no plain "commented" notification. The author and outsiders get nothing.
+        Assert.Equal([bob.Id], await RecipientsOfAsync(NotificationType.TaskMentioned, task.Id));
+        Assert.Equal([s.Pm.Id], await RecipientsOfAsync(NotificationType.TaskCommented, task.Id));
+        var mention = await factory.WithDbAsync(db => db.Notifications.SingleAsync(n => n.Type == NotificationType.TaskMentioned && n.RelatedEntityId == task.Id));
+        Assert.Contains("@Bob and @Out and @Me please check", mention.Message);
+
+        // Editing notifies only people newly mentioned.
+        await aliceClient.PutAsJsonAsync($"/api/comments/{comment.Id}", new { content = content + $" cc @[Carol]({carol.Id})" }).ShouldBe(HttpStatusCode.OK);
+        Assert.Equal(new[] { bob.Id, carol.Id }.Order(), (await RecipientsOfAsync(NotificationType.TaskMentioned, task.Id)).Order());
+    }
+
     // Scenario 5
     [Fact]
     public async Task ReminderJob_OnePerTaskPerDay_DueSoonAndOverdue()

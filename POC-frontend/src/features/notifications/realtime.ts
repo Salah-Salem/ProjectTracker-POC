@@ -14,7 +14,7 @@ function refreshFor(qc: QueryClient, n: Notification) {
   const keys: (readonly unknown[])[] = [qk.notificationsAll()];
   if (n.relatedEntityType === 'Task') {
     keys.push(qk.task(n.relatedEntityId));
-    if (n.type === 'TaskCommented') keys.push(qk.taskCommentsAll(n.relatedEntityId));
+    if (n.type === 'TaskCommented' || n.type === 'TaskMentioned') keys.push(qk.taskCommentsAll(n.relatedEntityId));
     if (TASK_ASSIGNMENT.has(n.type)) keys.push(qk.tasksAll(), qk.dashboardAll());
   } else {
     keys.push(qk.project(n.relatedEntityId), qk.projectsAll());

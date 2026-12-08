@@ -404,7 +404,9 @@
       "edited": "edited",
       "deleteTitle": "Delete comment?",
       "deleteBody": "This comment will be removed for everyone.",
-      "deleteConfirm": "Delete comment"
+      "deleteConfirm": "Delete comment",
+      "mentionHint": "Type @ to mention someone",
+      "mentionList": "People to mention"
     }
   },
   "myWork": {

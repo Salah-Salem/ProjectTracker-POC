@@ -181,7 +181,7 @@ describe('US3 — comments', () => {
     expect(screen.getByLabelText(/add a comment/i)).toHaveValue('');
 
     await user.click(within(own).getByRole('button', { name: /^edit$/i }));
-    const box = within(own).getByRole('textbox');
+    const box = within(own).getByRole('combobox');
     await user.clear(box);
     await user.type(box, 'Started on this today.');
     await user.click(within(own).getByRole('button', { name: /^save$/i }));
@@ -191,6 +191,43 @@ describe('US3 — comments', () => {
     await user.click(within(ownAgain).getByRole('button', { name: /^delete$/i }));
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: /delete comment/i }));
     await waitFor(() => expect(screen.queryByText('Started on this today.')).not.toBeInTheDocument());
+  });
+
+  it('mentions a project member picked from the @ list and shows them as a chip', async () => {
+    const { user } = renderApp(<TaskDetail taskId={3} />, { role: 'member', url: '/tasks/3' });
+    await screen.findByText('Started on this.');
+    const box = screen.getByLabelText(/add a comment/i);
+
+    await user.type(box, 'Ping @ta');
+    const list = await screen.findByRole('listbox', { name: /people to mention/i });
+    // Only matching project members, never yourself.
+    expect(within(list).getAllByRole('option').map((o) => o.textContent)).toEqual(['Tara Leader']);
+    await user.keyboard('{Enter}');
+    expect(box).toHaveValue('Ping @Tara Leader ');
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+
+    await user.type(box, 'and @');
+    await user.click(within(await screen.findByRole('listbox')).getByRole('option', { name: 'Paul Manager' }));
+    expect(box).toHaveValue('Ping @Tara Leader and @Paul Manager ');
+    await user.type(box, 'please review');
+    await user.click(screen.getByRole('button', { name: /post comment/i }));
+
+    await waitFor(() => expect(db().comments[3].at(-1)?.content).toBe('Ping @[Tara Leader](u-tl) and @[Paul Manager](u-pm) please review'));
+    const chip = await screen.findByText('@Tara Leader');
+    expect(chip).toHaveAttribute('data-mention', 'u-tl');
+    expect(box).toHaveValue('');
+  });
+
+  it('keeps existing mentions when editing a comment', async () => {
+    db().comments[3][0].content = 'Hi @[Tara Leader](u-tl)';
+    const { user } = renderApp(<TaskDetail taskId={3} />, { role: 'member', url: '/tasks/3' });
+    const own = (await screen.findByText('@Tara Leader')).closest('li') as HTMLElement;
+    await user.click(within(own).getByRole('button', { name: /^edit$/i }));
+    const box = within(own).getByRole('combobox');
+    expect(box).toHaveValue('Hi @Tara Leader');
+    await user.type(box, ' thanks');
+    await user.click(within(own).getByRole('button', { name: /^save$/i }));
+    await waitFor(() => expect(db().comments[3][0].content).toBe('Hi @[Tara Leader](u-tl) thanks'));
   });
 
   it('lets the PM delete any comment', async () => {

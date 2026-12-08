@@ -975,7 +975,7 @@ components:
         id: { type: integer }
         taskId: { type: integer }
         author: { $ref: "#/components/schemas/UserSummary" }
-        content: { type: string }
+        content: { type: string, description: "Plain text; mentions use the markup @[Display Name](userId). Mentioned project members get a TaskMentioned notification." }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
         canEdit: { type: boolean }
