@@ -18,9 +18,17 @@ public static partial class AuthEndpoints
             .AllowAnonymous().RequireRateLimiting(RateLimitPolicy)
             .WithName("ResetPassword").WithSummary("Set a new password from a reset link (60 minutes, single use)");
 
-        group.MapPost("/change-password", async (ChangePasswordRequest request, AuthService auth, ICurrentUser me) =>
-                (await auth.ChangePasswordAsync(me.Id, request)).ToHttp())
-            .WithName("ChangePassword").WithSummary("Change your password (current password required)");
+        group.MapPost("/change-password/code", async (PasswordChangeCodeRequest request, AuthService auth, ICurrentUser me, CancellationToken ct) =>
+                (await auth.RequestPasswordChangeCodeAsync(me.Id, request, ct)).ToHttp(r => TypedResults.Accepted((string?)null, r)))
+            .RequireRateLimiting(RateLimitPolicy)
+            .WithName("RequestPasswordChangeCode")
+            .WithSummary("Step 1 of a password change: check the current password and email a 6-digit security code (valid 5 minutes)");
+
+        group.MapPost("/change-password", async (ChangePasswordRequest request, AuthService auth, ICurrentUser me, CancellationToken ct) =>
+                (await auth.ChangePasswordAsync(me.Id, request, ct)).ToHttp())
+            .RequireRateLimiting(RateLimitPolicy)
+            .WithName("ChangePassword")
+            .WithSummary("Step 2 of a password change: current password, new password and the emailed security code");
 
         group.MapPost("/confirm-email", async (ConfirmEmailRequest request, AuthService auth) =>
                 (await auth.ConfirmEmailAsync(request)).ToHttp())

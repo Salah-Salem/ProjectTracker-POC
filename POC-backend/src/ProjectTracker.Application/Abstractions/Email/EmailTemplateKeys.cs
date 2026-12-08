@@ -6,6 +6,7 @@ public static class EmailTemplateKeys
     public const string Invitation = "invitation";
     public const string Activation = "activation";
     public const string PasswordReset = "password-reset";
+    public const string PasswordChangeCode = "password-change-code";
     public const string EmailChange = "email-change";
     public const string TaskAssignment = "task-assignment";
     public const string TaskReassignment = "task-reassignment";

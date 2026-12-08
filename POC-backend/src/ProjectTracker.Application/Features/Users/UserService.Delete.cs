@@ -19,6 +19,7 @@ public sealed partial class UserService
             return Errors.Conflict("This user is already part of projects or tasks. Deactivate this user instead.");
 
         await db.Notifications.Where(n => n.RecipientId == id).ExecuteDeleteAsync(ct);
+        await db.PasswordChangeCodes.Where(c => c.UserId == id).ExecuteDeleteAsync(ct);
         await db.EmailOutbox.Where(m => m.Recipient == user.Email && m.Status == EmailStatus.Pending).ExecuteDeleteAsync(ct);
 
         var deleted = await users.DeleteAsync(user);

@@ -24,6 +24,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, TimeProvider c
     public DbSet<TaskComment> TaskComments => Set<TaskComment>();
     public DbSet<TimeLog> TimeLogs => Set<TimeLog>();
     public DbSet<DueReminder> DueReminders => Set<DueReminder>();
+    public DbSet<PasswordChangeCode> PasswordChangeCodes => Set<PasswordChangeCode>();
 
     public DateTime UtcNow => clock.GetUtcNow().UtcDateTime;
 

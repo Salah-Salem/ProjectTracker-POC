@@ -49,10 +49,12 @@ public static class DependencyInjection
 
         services.AddSingleton<OutboxDispatcher>();
         services.AddSingleton<DueDateReminderJob>();
+        services.AddSingleton<PasswordChangeCodeCleanupJob>();
         if (config.GetValue("BackgroundJobs:Enabled", true))
         {
             services.AddHostedService(sp => sp.GetRequiredService<OutboxDispatcher>());
             services.AddHostedService(sp => sp.GetRequiredService<DueDateReminderJob>());
+            services.AddHostedService(sp => sp.GetRequiredService<PasswordChangeCodeCleanupJob>());
         }
 
         return services;

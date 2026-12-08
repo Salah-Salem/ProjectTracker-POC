@@ -6,7 +6,7 @@ import { qk } from 'lib/api/query-keys';
 import type { User } from 'lib/api/types';
 
 // The caller's own account: PUT /api/users/me/profile, POST /api/users/me/email,
-// PUT|DELETE /api/users/me/photo, POST /api/auth/change-password.
+// PUT|DELETE /api/users/me/photo, POST /api/auth/change-password/code, POST /api/auth/change-password.
 
 export type ProfileBody = {
   firstName: string;
@@ -49,14 +49,31 @@ export function useRequestEmailChange() {
   });
 }
 
+/** Step 1 of a password change: checks the current password and emails a 6-digit security code (valid 5 minutes). */
+export function useRequestPasswordChangeCode() {
+  return useMutation({
+    mutationFn: (currentPassword: string) => unwrap(api.POST('/api/auth/change-password/code', { body: { currentPassword } })),
+  });
+}
+
 /**
- * A password change rotates the security stamp, so the current refresh token stops working.
- * Signing in again with the new password keeps the user signed in on this device.
+ * Step 2: changes the password with the emailed security code. A password change rotates the security stamp, so the
+ * current refresh token stops working; signing in again with the new password keeps the user signed in on this device.
  */
 export function useChangePassword() {
   return useMutation({
-    mutationFn: async ({ email, currentPassword, newPassword }: { email: string; currentPassword: string; newPassword: string }) => {
-      await unwrap(api.POST('/api/auth/change-password', { body: { currentPassword, newPassword } }));
+    mutationFn: async ({
+      email,
+      currentPassword,
+      newPassword,
+      code,
+    }: {
+      email: string;
+      currentPassword: string;
+      newPassword: string;
+      code: string;
+    }) => {
+      await unwrap(api.POST('/api/auth/change-password', { body: { currentPassword, newPassword, code } }));
       return bffPost('/auth/login', { email, password: newPassword }).then(
         () => ({ signedIn: true }),
         () => ({ signedIn: false }),

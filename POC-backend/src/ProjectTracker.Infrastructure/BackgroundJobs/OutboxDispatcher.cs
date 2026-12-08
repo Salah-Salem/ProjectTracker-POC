@@ -15,7 +15,7 @@ public sealed class OutboxDispatcher(IServiceScopeFactory scopes, TimeProvider c
 
     /// <summary>Categories whose payload carries a secret link; cleared once sent.</summary>
     private static readonly HashSet<EmailCategory> SecretPayload =
-        [EmailCategory.Invitation, EmailCategory.PasswordReset, EmailCategory.EmailChange];
+        [EmailCategory.Invitation, EmailCategory.PasswordReset, EmailCategory.EmailChange, EmailCategory.PasswordChangeCode];
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {

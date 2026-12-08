@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { server } from '../msw/server';
-import { BFF, CURRENT_PASSWORD, db, fail, problem } from '../msw/handlers';
+import { BFF, CURRENT_PASSWORD, PASSWORD_CODE, db, fail, problem } from '../msw/handlers';
 import { nav, renderApp } from '../render';
 import { Profile } from 'features/profile/Profile';
 import { UserMenu } from 'components/shell/UserMenu';
@@ -92,16 +92,45 @@ describe('My profile', () => {
     await user.type(within(pw).getByLabelText('Current password'), 'wrong');
     await user.type(within(pw).getByLabelText('New password'), 'Better#Pass1');
     await user.type(within(pw).getByLabelText('Confirm new password'), 'Better#Pass1');
-    await user.click(within(pw).getByRole('button', { name: 'Change password' }));
+    await user.click(within(pw).getByRole('button', { name: 'Send security code' }));
     expect(await within(pw).findByText('The current password is incorrect.')).toBeInTheDocument();
-    expect(signedInWith).toBeUndefined();
+    expect(within(pw).queryByLabelText('Security code')).not.toBeInTheDocument();
 
     await user.clear(within(pw).getByLabelText('Current password'));
     await user.type(within(pw).getByLabelText('Current password'), CURRENT_PASSWORD);
-    await user.click(within(pw).getByRole('button', { name: 'Change password' }));
+    await user.click(within(pw).getByRole('button', { name: 'Send security code' }));
+    expect(await screen.findByText('A security code was sent to member@example.test.')).toBeInTheDocument();
+    expect(within(pw).getByText(/The code expires in [45]:\d\d\./)).toBeInTheDocument();
+
+    // A wrong code keeps you on the code step.
+    await user.type(within(pw).getByLabelText('Security code'), '000000');
+    await user.click(within(pw).getByRole('button', { name: 'Verify and change password' }));
+    expect(await within(pw).findByText('The code is incorrect or has expired. Check the latest email or send a new code.')).toBeInTheDocument();
+    expect(signedInWith).toBeUndefined();
+
+    await user.clear(within(pw).getByLabelText('Security code'));
+    await user.type(within(pw).getByLabelText('Security code'), PASSWORD_CODE);
+    await user.click(within(pw).getByRole('button', { name: 'Verify and change password' }));
     expect(await screen.findByText('Your password was changed.')).toBeInTheDocument();
     expect(signedInWith).toEqual({ email: 'member@example.test', password: 'Better#Pass1' });
     expect(within(pw).getByLabelText('New password')).toHaveValue('');
+    expect(within(pw).queryByLabelText('Security code')).not.toBeInTheDocument();
+  });
+
+  it('checks the code format and lets you cancel the code step', async () => {
+    const { user } = renderApp(<Profile />, { url: '/profile', role: 'member' });
+    const pw = await screen.findByRole('region', { name: 'Password' });
+    await user.type(within(pw).getByLabelText('Current password'), CURRENT_PASSWORD);
+    await user.type(within(pw).getByLabelText('New password'), 'Better#Pass1');
+    await user.type(within(pw).getByLabelText('Confirm new password'), 'Better#Pass1');
+    await user.click(within(pw).getByRole('button', { name: 'Send security code' }));
+    await user.type(await within(pw).findByLabelText('Security code'), '12a');
+    await user.click(within(pw).getByRole('button', { name: 'Verify and change password' }));
+    expect(await within(pw).findByText('Enter the 6-digit code from the email.')).toBeInTheDocument();
+
+    await user.click(within(pw).getByRole('button', { name: 'Cancel' }));
+    expect(within(pw).queryByLabelText('Security code')).not.toBeInTheDocument();
+    expect(within(pw).getByLabelText('Current password')).toBeEnabled();
   });
 
   it('sends you to sign in when signing in again fails after a password change', async () => {
@@ -111,12 +140,14 @@ describe('My profile', () => {
     await user.type(within(pw).getByLabelText('Current password'), CURRENT_PASSWORD);
     await user.type(within(pw).getByLabelText('New password'), 'Better#Pass1');
     await user.type(within(pw).getByLabelText('Confirm new password'), 'Different#1');
-    await user.click(within(pw).getByRole('button', { name: 'Change password' }));
+    await user.click(within(pw).getByRole('button', { name: 'Send security code' }));
     expect(within(pw).getByText("The passwords don't match.")).toBeInTheDocument();
 
     await user.clear(within(pw).getByLabelText('Confirm new password'));
     await user.type(within(pw).getByLabelText('Confirm new password'), 'Better#Pass1');
-    await user.click(within(pw).getByRole('button', { name: 'Change password' }));
+    await user.click(within(pw).getByRole('button', { name: 'Send security code' }));
+    await user.type(await within(pw).findByLabelText('Security code'), PASSWORD_CODE);
+    await user.click(within(pw).getByRole('button', { name: 'Verify and change password' }));
     await waitFor(() => expect(nav.url()).toBe('/sign-in?reason=password-reset'));
   });
 

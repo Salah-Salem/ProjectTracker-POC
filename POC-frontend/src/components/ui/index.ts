@@ -4,7 +4,7 @@ export { Card } from './Card';
 export { ConfirmDialog, Dialog } from './Dialog';
 export { ConflictBanner } from './ConflictBanner';
 export { DateFilter } from './DateFilter';
-export { Field, FormError, Input, Select, Textarea } from './Field';
+export { Field, FormError, Input, PasswordInput, Select, Textarea } from './Field';
 export { DataTable, type DataTableColumn, type DataTableProps, type DataTableSort } from './DataTable';
 export { Pagination, type PaginationProps } from './Pagination';
 export { QueryState } from './QueryState';

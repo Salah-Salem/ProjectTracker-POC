@@ -95,7 +95,7 @@ public class InfrastructureTests(TrackerFactory factory) : IClassFixture<Tracker
     private static readonly string[] ContractPaths =
     [
         "/api/auth/login", "/api/auth/refresh", "/api/auth/logout", "/api/auth/forgot-password", "/api/auth/reset-password",
-        "/api/auth/register", "/api/auth/activate", "/api/auth/accept-invitation", "/api/auth/change-password", "/api/auth/confirm-email", "/api/auth/me",
+        "/api/auth/register", "/api/auth/activate", "/api/auth/accept-invitation", "/api/auth/change-password", "/api/auth/change-password/code", "/api/auth/confirm-email", "/api/auth/me",
         "/api/users", "/api/users/{id}", "/api/users/{id}/status", "/api/users/{id}/invitation", "/api/users/{id}/photo",
         "/api/users/me/profile", "/api/users/me/email", "/api/users/me/photo",
         "/api/projects", "/api/projects/{projectId}", "/api/projects/{projectId}/status", "/api/projects/{projectId}/archive",

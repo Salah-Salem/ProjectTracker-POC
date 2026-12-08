@@ -8,7 +8,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useTranslations } from 'next-intl';
 import { ApiError } from 'lib/api/client';
 import { safeNext } from 'lib/safe-next';
-import { Button, Field, FormError, Input } from 'components/ui';
+import { Button, Field, FormError, Input, PasswordInput } from 'components/ui';
 import { useSignIn } from './hooks';
 import { signInSchema, type SignInValues } from './schemas';
 import type { SignInReason } from './sign-in-reasons';
@@ -62,7 +62,7 @@ export function SignInForm({ next, reason }: { next?: string | null; reason?: Si
         </Field>
         <Field label={t('signIn.password')} error={errors.password}>
           {({ id, describedBy, invalid }) => (
-            <Input id={id} type="password" autoComplete="current-password" aria-describedby={describedBy} invalid={invalid} {...register('password')} />
+            <PasswordInput id={id} autoComplete="current-password" aria-describedby={describedBy} invalid={invalid} {...register('password')} />
           )}
         </Field>
         <div className="flex justify-end">

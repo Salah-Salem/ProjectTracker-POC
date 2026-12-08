@@ -7,7 +7,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useTranslations } from 'next-intl';
 import { ApiError } from 'lib/api/client';
 import { applyApiError, type FormMessage } from 'lib/forms';
-import { Button, Field, FormError, Input } from 'components/ui';
+import { Button, Field, FormError, PasswordInput } from 'components/ui';
 import { useSetPassword } from './hooks';
 import { AuthNotice } from './AuthNotice';
 import { PasswordRules } from './PasswordRules';
@@ -85,9 +85,8 @@ export function SetPasswordForm({ mode, email, token }: { mode: SetPasswordMode;
         <FormError messageKey={formError?.messageKey} detail={formError?.detail} />
         <Field label={t('setPassword.newPassword')} error={errors.newPassword}>
           {({ id, describedBy, invalid }) => (
-            <Input
+            <PasswordInput
               id={id}
-              type="password"
               autoComplete="new-password"
               aria-describedby={[describedBy, rulesId].filter(Boolean).join(' ')}
               invalid={invalid}
@@ -98,7 +97,7 @@ export function SetPasswordForm({ mode, email, token }: { mode: SetPasswordMode;
         <PasswordRules id={rulesId} value={password ?? ''} />
         <Field label={t('setPassword.confirm')} error={errors.confirm}>
           {({ id, describedBy, invalid }) => (
-            <Input id={id} type="password" autoComplete="new-password" aria-describedby={describedBy} invalid={invalid} {...register('confirm')} />
+            <PasswordInput id={id} autoComplete="new-password" aria-describedby={describedBy} invalid={invalid} {...register('confirm')} />
           )}
         </Field>
         <Button type="submit" loading={setPassword.isPending} className="w-full">

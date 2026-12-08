@@ -22,6 +22,22 @@ async function fillAndSubmit(user: ReturnType<typeof renderApp>['user'], email =
 }
 
 describe('US1 — sign in', () => {
+  it('shows and hides the password with the eye button', async () => {
+    const { user } = renderApp(<SignInForm />, { url: '/sign-in' });
+    const input = screen.getByLabelText(/^password/i);
+    await user.type(input, 'Secret#123');
+    expect(input).toHaveAttribute('type', 'password');
+
+    await user.click(screen.getByRole('button', { name: 'Show password' }));
+    expect(input).toHaveAttribute('type', 'text');
+    expect(input).toHaveValue('Secret#123');
+    expect(screen.getByRole('button', { name: 'Hide password' })).toHaveAttribute('aria-pressed', 'true');
+
+    await user.click(screen.getByRole('button', { name: 'Hide password' }));
+    expect(input).toHaveAttribute('type', 'password');
+    expect(nav.url()).toBe('/sign-in'); // the toggle never submits the form
+  });
+
   it('signs in and returns to the requested page', async () => {
     let body: unknown;
     server.use(

@@ -1,7 +1,8 @@
 'use client';
 
-import { useId, type InputHTMLAttributes, type ReactNode, type Ref, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
+import { useId, useState, type InputHTMLAttributes, type ReactNode, type Ref, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
 import { useTranslations } from 'next-intl';
+import { MdVisibility, MdVisibilityOff } from 'react-icons/md';
 import { cx } from 'lib/cx';
 import { useMessage, type MessageValues } from './useMessage';
 
@@ -60,6 +61,42 @@ type Ctl = { invalid?: boolean };
 
 export function Input({ invalid = false, className, ref, ...rest }: InputHTMLAttributes<HTMLInputElement> & Ctl & { ref?: Ref<HTMLInputElement> }) {
   return <input ref={ref} aria-invalid={invalid || undefined} className={cx(controlClass(invalid), className)} {...rest} />;
+}
+
+/**
+ * Password input with an eye button that shows or hides the value. The button sits at the inline end, so it
+ * flips side in right-to-left languages, and it never submits the form.
+ */
+export function PasswordInput({
+  invalid = false,
+  className,
+  ref,
+  ...rest
+}: Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> & Ctl & { ref?: Ref<HTMLInputElement> }) {
+  const t = useTranslations('common');
+  const [visible, setVisible] = useState(false);
+  return (
+    <div className="relative">
+      <input
+        ref={ref}
+        type={visible ? 'text' : 'password'}
+        aria-invalid={invalid || undefined}
+        className={cx(controlClass(invalid), 'pe-11', className)}
+        {...rest}
+      />
+      <button
+        type="button"
+        onClick={() => setVisible((v) => !v)}
+        disabled={rest.disabled}
+        aria-label={visible ? t('hidePassword') : t('showPassword')}
+        aria-pressed={visible}
+        title={visible ? t('hidePassword') : t('showPassword')}
+        className="absolute inset-y-0 end-0 flex w-10 items-center justify-center rounded-e-xl text-gray-500 outline-none hover:text-navy-700 focus-visible:ring-2 focus-visible:ring-brand-500 disabled:opacity-50 dark:text-gray-400 dark:hover:text-white"
+      >
+        {visible ? <MdVisibilityOff aria-hidden="true" className="h-5 w-5" /> : <MdVisibility aria-hidden="true" className="h-5 w-5" />}
+      </button>
+    </div>
+  );
 }
 
 export function Select({ invalid = false, className, ref, ...rest }: SelectHTMLAttributes<HTMLSelectElement> & Ctl & { ref?: Ref<HTMLSelectElement> }) {

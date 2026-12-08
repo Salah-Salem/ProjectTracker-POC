@@ -18,6 +18,8 @@ const self = (): User => state.db.users.find((u) => u.id === caller().id) ?? me(
 /** A 1×1 PNG, served for users who have a photo. */
 const PNG = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII='), (c) => c.charCodeAt(0));
 export const CURRENT_PASSWORD = 'Current#1';
+/** The security code the mock "emails" for a password change. */
+export const PASSWORD_CODE = '246810';
 
 /** A Problem Details error response. */
 export function problem(
@@ -102,9 +104,15 @@ export const handlers: HttpHandler[] = [
   http.get(`${BFF}/users/:id/photo`, ({ params }) =>
     state.db.users.find((u) => u.id === params.id)?.hasPhoto ? new HttpResponse(PNG, { headers: { 'content-type': 'image/png' } }) : notFound(),
   ),
-  http.post(`${BFF}/auth/change-password`, async ({ request }) => {
+  http.post(`${BFF}/auth/change-password/code`, async ({ request }) => {
     const { currentPassword } = (await request.json()) as { currentPassword: string };
     if (currentPassword !== CURRENT_PASSWORD) return problem(400, { errors: { currentPassword: ['The current password is incorrect.'] } });
+    return HttpResponse.json({ expiresAt: new Date(Date.now() + 5 * 60 * 1000).toISOString() }, { status: 202 });
+  }),
+  http.post(`${BFF}/auth/change-password`, async ({ request }) => {
+    const { currentPassword, code } = (await request.json()) as { currentPassword: string; code: string };
+    if (currentPassword !== CURRENT_PASSWORD) return problem(400, { errors: { currentPassword: ['The current password is incorrect.'] } });
+    if (code !== PASSWORD_CODE) return problem(400, { errors: { code: ['The security code is incorrect or has expired.'] } });
     return new HttpResponse(null, { status: 204 });
   }),
 

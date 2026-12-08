@@ -1,4 +1,7 @@
+using System.Globalization;
+using System.Security.Cryptography;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 
 namespace ProjectTracker.Application.Features.Authentication;
 
@@ -39,20 +42,84 @@ public sealed partial class AuthService
         return Result.Ok();
     }
 
-    public async Task<Result> ChangePasswordAsync(string userId, ChangePasswordRequest request)
+    /// <summary>
+    /// Step 1 of a password change (two-step verification): checks the current password, then emails a 6-digit security
+    /// code valid for 5 minutes. A new request replaces any earlier code. The code itself is never stored or logged.
+    /// </summary>
+    public async Task<Result<PasswordChangeCodeResponse>> RequestPasswordChangeCodeAsync(
+        string userId, PasswordChangeCodeRequest request, CancellationToken ct)
     {
         var user = await users.FindByIdAsync(userId);
         if (user is null) return Errors.Unauthorized();
+        if (!await users.CheckPasswordAsync(user, request.CurrentPassword!)) return WrongCurrentPassword();
+
+        await db.PasswordChangeCodes.Where(c => c.UserId == user.Id).ExecuteDeleteAsync(ct);
+
+        var code = RandomNumberGenerator.GetInt32(0, 1_000_000).ToString("D" + PasswordChangeCode.CodeLength, CultureInfo.InvariantCulture);
+        var now = db.UtcNow;
+        var entry = new PasswordChangeCode
+        {
+            UserId = user.Id,
+            CodeHash = users.PasswordHasher.HashPassword(user, code),
+            CreatedAt = now,
+            ExpiresAt = now + PasswordChangeCode.Lifespan,
+        };
+        db.PasswordChangeCodes.Add(entry);
+        await outbox.EnqueueAsync(EmailCategory.PasswordChangeCode, user, EmailTemplateKeys.PasswordChangeCode, new()
+        {
+            ["code"] = code,
+            ["minutes"] = ((int)PasswordChangeCode.Lifespan.TotalMinutes).ToString(CultureInfo.InvariantCulture),
+        }, ct);
+        await db.SaveChangesAsync(ct);
+
+        logger.LogInformation("Password-change security code emailed to {UserId}", user.Id);
+        return new PasswordChangeCodeResponse(entry.ExpiresAt);
+    }
+
+    /// <summary>
+    /// Step 2: changes the password when the current password and the emailed security code are both right. The code is
+    /// single use; a wrong code counts towards <see cref="PasswordChangeCode.MaxAttempts"/>, after which a new one is needed.
+    /// </summary>
+    public async Task<Result> ChangePasswordAsync(string userId, ChangePasswordRequest request, CancellationToken ct = default)
+    {
+        var user = await users.FindByIdAsync(userId);
+        if (user is null) return Errors.Unauthorized();
+        if (!await users.CheckPasswordAsync(user, request.CurrentPassword!)) return WrongCurrentPassword();
+
+        var now = db.UtcNow;
+        var entry = await db.PasswordChangeCodes
+            .Where(c => c.UserId == user.Id && c.UsedAt == null && c.ExpiresAt > now && c.FailedAttempts < PasswordChangeCode.MaxAttempts)
+            .OrderByDescending(c => c.Id)
+            .FirstOrDefaultAsync(ct);
+        if (entry is null) return InvalidCode();
+
+        var code = request.Code!.Trim();
+        if (users.PasswordHasher.VerifyHashedPassword(user, entry.CodeHash, code) == PasswordVerificationResult.Failed)
+        {
+            entry.FailedAttempts++;
+            await db.SaveChangesAsync(ct);
+            logger.LogInformation("Wrong password-change security code for {UserId} (attempt {Attempt})", user.Id, entry.FailedAttempts);
+            return InvalidCode();
+        }
 
         var result = await users.ChangePasswordAsync(user, request.CurrentPassword!, request.NewPassword!); // rotates the security stamp
         if (!result.Succeeded)
             return result.Errors.Any(e => e.Code == nameof(IdentityErrorDescriber.PasswordMismatch))
-                ? Errors.Validation("currentPassword", "The current password is incorrect.")
-                : PasswordErrors(result);
+                ? WrongCurrentPassword()
+                : PasswordErrors(result); // the code stays valid so the user can pick a stronger password
 
+        entry.UsedAt = db.UtcNow;
+        await db.SaveChangesAsync(ct);
+        cache.Remove(UserCacheKeys.ActiveUser(user.Id));
         logger.LogInformation("User {UserId} changed their password", user.Id);
         return Result.Ok();
     }
+
+    private static Error WrongCurrentPassword() =>
+        Errors.Validation("currentPassword", "The current password is incorrect.");
+
+    private static Error InvalidCode() =>
+        Errors.Validation("code", "The security code is incorrect or has expired. Request a new code.");
 
     /// <summary>Applies a pending email change: the confirmed address becomes the email and sign-in name (Story 7 #6).</summary>
     public async Task<Result> ConfirmEmailAsync(ConfirmEmailRequest request)

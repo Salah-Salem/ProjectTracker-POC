@@ -25,6 +25,7 @@ public interface IAppDbContext
     DbSet<TaskComment> TaskComments { get; }
     DbSet<TimeLog> TimeLogs { get; }
     DbSet<DueReminder> DueReminders { get; }
+    DbSet<PasswordChangeCode> PasswordChangeCodes { get; }
 
     /// <summary>The current UTC instant from the injected clock.</summary>
     DateTime UtcNow { get; }

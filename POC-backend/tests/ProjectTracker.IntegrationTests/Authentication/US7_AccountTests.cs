@@ -2,6 +2,8 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using ProjectTracker.Infrastructure.BackgroundJobs;
 
 namespace ProjectTracker.IntegrationTests.Authentication;
 
@@ -67,19 +69,95 @@ public class US7_AccountTests(TrackerFactory factory) : IClassFixture<TrackerFac
         Assert.DoesNotContain(factory.Logs.Messages, m => m.Contains(token) || m.Contains(late));
     }
 
+    /// <summary>Step 1 of a password change: requests the emailed security code and returns it.</summary>
+    private async Task<string> ChangeCodeAsync(HttpClient client, string email)
+    {
+        await client.PostAsJsonAsync("/api/auth/change-password/code", new { currentPassword = TestUsers.Password })
+            .ShouldBe(HttpStatusCode.Accepted);
+        await factory.DispatchEmailsAsync();
+        return CodeFromLatestEmail(email);
+    }
+
+    private string CodeFromLatestEmail(string email)
+    {
+        var body = factory.Emails.To(email).Last().HtmlBody;
+        var match = System.Text.RegularExpressions.Regex.Match(body, @">(\d{6})<");
+        return match.Success ? match.Groups[1].Value : throw new InvalidOperationException("No security code in the email.");
+    }
+
+    private static Task<HttpResponseMessage> ChangeAsync(HttpClient client, string code, string currentPassword = TestUsers.Password) =>
+        client.PostAsJsonAsync("/api/auth/change-password", new { currentPassword, newPassword = "Changed1!x", code });
+
     // Scenario 3
     [Fact]
-    public async Task ChangePassword_RequiresCorrectCurrentPassword()
+    public async Task ChangePassword_RequiresCorrectCurrentPassword_AndEmailedCode()
     {
         var (user, client) = await factory.CreateUserClientAsync(SystemRole.Member);
-        var wrong = await client.PostAsJsonAsync("/api/auth/change-password", new { currentPassword = "nope-nope", newPassword = "Changed1!x" })
+
+        // Step 1 refuses a wrong current password and sends nothing.
+        var wrong = await client.PostAsJsonAsync("/api/auth/change-password/code", new { currentPassword = "nope-nope" })
             .ShouldBe(HttpStatusCode.BadRequest);
         Assert.Contains("currentPassword", await wrong.ErrorFieldsAsync());
+        await factory.DispatchEmailsAsync();
+        Assert.Empty(factory.Emails.To(user.Email!));
 
-        await client.PostAsJsonAsync("/api/auth/change-password", new { currentPassword = TestUsers.Password, newPassword = "Changed1!x" })
-            .ShouldBe(HttpStatusCode.NoContent);
+        // Without a code the password cannot change.
+        var noCode = await ChangeAsync(client, "123456").ShouldBe(HttpStatusCode.BadRequest);
+        Assert.Contains("code", await noCode.ErrorFieldsAsync());
+
+        var res = await client.PostAsJsonAsync("/api/auth/change-password/code", new { currentPassword = TestUsers.Password })
+            .ShouldBe(HttpStatusCode.Accepted);
+        var expiresAt = (await res.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>()).GetProperty("expiresAt").GetDateTime();
+        Assert.InRange(expiresAt - factory.Clock.GetUtcNow().UtcDateTime, TimeSpan.FromMinutes(4), TimeSpan.FromMinutes(6));
+        await factory.DispatchEmailsAsync();
+        var code = CodeFromLatestEmail(user.Email!);
+        Assert.Matches(@"^\d{6}$", code);
+
+        await ChangeAsync(client, code, currentPassword: "nope-nope").ShouldBe(HttpStatusCode.BadRequest);
+        await ChangeAsync(client, code).ShouldBe(HttpStatusCode.NoContent);
         await factory.LoginAsync(user.Email!, "Changed1!x");
         await Anonymous.PostAsJsonAsync("/api/auth/login", new { email = user.Email, password = TestUsers.Password }).ShouldBe(HttpStatusCode.Unauthorized);
+
+        // Codes are never logged.
+        Assert.DoesNotContain(factory.Logs.Messages, m => m.Contains(code));
+    }
+
+    [Fact]
+    public async Task ChangePasswordCode_ExpiresAfter5Minutes_AndCleanupJobDeletesIt()
+    {
+        var (user, client) = await factory.CreateUserClientAsync(SystemRole.Member);
+        var code = await ChangeCodeAsync(client, user.Email!);
+
+        factory.Clock.Advance(TimeSpan.FromMinutes(5).Add(TimeSpan.FromSeconds(1)));
+        var late = await ChangeAsync(client, code).ShouldBe(HttpStatusCode.BadRequest);
+        Assert.Contains("code", await late.ErrorFieldsAsync());
+
+        var job = factory.Services.GetRequiredService<PasswordChangeCodeCleanupJob>();
+        Assert.True(await job.RunOnceAsync() >= 1);
+        Assert.False(await factory.WithDbAsync(db => db.PasswordChangeCodes.AnyAsync(c => c.UserId == user.Id)));
+    }
+
+    [Fact]
+    public async Task ChangePasswordCode_IsSingleUse_ReplacedByNewRequest_AndLockedAfter5WrongGuesses()
+    {
+        var (user, client) = await factory.CreateUserClientAsync(SystemRole.Member);
+
+        // A newer request replaces the earlier code.
+        var first = await ChangeCodeAsync(client, user.Email!);
+        var second = await ChangeCodeAsync(client, user.Email!);
+        if (first != second) await ChangeAsync(client, first).ShouldBe(HttpStatusCode.BadRequest);
+
+        // Five wrong guesses discard the code, even the right one fails afterwards.
+        var wrongCode = second == "000000" ? "111111" : "000000";
+        for (var i = 0; i < 5; i++) await ChangeAsync(client, wrongCode).ShouldBe(HttpStatusCode.BadRequest);
+        await ChangeAsync(client, second).ShouldBe(HttpStatusCode.BadRequest);
+
+        // A fresh code works once only.
+        var fresh = await ChangeCodeAsync(client, user.Email!);
+        await ChangeAsync(client, fresh).ShouldBe(HttpStatusCode.NoContent);
+        var again = await factory.LoginAsync(user.Email!, "Changed1!x");
+        await again.PostAsJsonAsync("/api/auth/change-password", new { currentPassword = "Changed1!x", newPassword = "Again1!xyz", code = fresh })
+            .ShouldBe(HttpStatusCode.BadRequest);
     }
 
     // Scenario 4

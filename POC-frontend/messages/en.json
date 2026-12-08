@@ -9,6 +9,8 @@
     "saving": "Saving…",
     "saved": "Saved",
     "close": "Close",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password",
     "dismiss": "Dismiss",
     "edit": "Edit",
     "delete": "Delete",
@@ -785,13 +787,26 @@
     },
     "password": {
       "title": "Password",
-      "hint": "You'll stay signed in on this device. Other devices will need the new password.",
+      "hint": "For your security we'll email you a code to confirm the change. You'll stay signed in on this device; other devices will need the new password.",
       "current": "Current password",
       "new": "New password",
       "confirm": "Confirm new password",
-      "submit": "Change password",
+      "submit": "Send security code",
       "done": "Your password was changed.",
-      "wrongCurrent": "The current password is incorrect."
+      "wrongCurrent": "The current password is incorrect.",
+      "code": {
+        "instructions": "We sent a 6-digit security code to <email></email>. Enter it to confirm the new password.",
+        "label": "Security code",
+        "expiresIn": "The code expires in {time}.",
+        "expired": "The code has expired. Send a new code to continue.",
+        "format": "Enter the 6-digit code from the email.",
+        "invalid": "The code is incorrect or has expired. Check the latest email or send a new code.",
+        "verify": "Verify and change password",
+        "resend": "Send a new code",
+        "cancel": "Cancel",
+        "sent": "A security code was sent to {email}.",
+        "resent": "A new security code was sent to {email}. Earlier codes no longer work."
+      }
     },
     "notifications": {
       "title": "Email notifications",

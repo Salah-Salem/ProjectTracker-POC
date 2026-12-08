@@ -49,6 +49,9 @@ public enum EmailCategory
     // Non-essential (Admin can disable globally; users can opt out)
     DueDateReminder,
     ProjectMembership,
+
+    // Essential; appended so the stored numbers of the values above do not change.
+    PasswordChangeCode,
 }
 
 public enum EmailStatus { Pending, Sent, Failed }
@@ -58,7 +61,7 @@ public static class EmailCategories
     public static readonly IReadOnlySet<EmailCategory> Essential = new HashSet<EmailCategory>
     {
         EmailCategory.Invitation, EmailCategory.PasswordReset, EmailCategory.EmailChange,
-        EmailCategory.TaskAssignment, EmailCategory.TaskReassignment,
+        EmailCategory.TaskAssignment, EmailCategory.TaskReassignment, EmailCategory.PasswordChangeCode,
     };
 
     public static bool IsEssential(EmailCategory category) => Essential.Contains(category);

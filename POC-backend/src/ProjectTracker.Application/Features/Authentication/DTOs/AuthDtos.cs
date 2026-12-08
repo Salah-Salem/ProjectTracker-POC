@@ -25,10 +25,21 @@ public class TokenPasswordRequest
     [Required] public string? NewPassword { get; init; }
 }
 
+/// <summary>Step 1 of a password change: proves the current password and emails a security code.</summary>
+public class PasswordChangeCodeRequest
+{
+    [Required] public string? CurrentPassword { get; init; }
+}
+
+/// <summary>When the emailed security code stops working (UTC).</summary>
+public record PasswordChangeCodeResponse(DateTime ExpiresAt);
+
+/// <summary>Step 2 of a password change: the current password, the new one and the emailed security code.</summary>
 public class ChangePasswordRequest
 {
     [Required] public string? CurrentPassword { get; init; }
     [Required] public string? NewPassword { get; init; }
+    [Required] public string? Code { get; init; }
 }
 
 public class ConfirmEmailRequest

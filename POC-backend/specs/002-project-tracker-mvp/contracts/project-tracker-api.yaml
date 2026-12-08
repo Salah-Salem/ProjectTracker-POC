@@ -103,15 +103,28 @@ paths:
       responses:
         "204": { description: Account activated }
         "400": { $ref: "#/components/responses/Problem" }
+  /api/auth/change-password/code:
+    post:
+      tags: [Auth]
+      summary: Step 1 of a password change. Checks the current password and emails a 6-digit security code, valid for 5 minutes and single use. A new request replaces the previous code.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [currentPassword], properties: { currentPassword: { type: string } } } } }
+      responses:
+        "202": { description: Code emailed, content: { application/json: { schema: { type: object, required: [expiresAt], properties: { expiresAt: { type: string, format: date-time } } } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "429": { $ref: "#/components/responses/Problem" }
   /api/auth/change-password:
     post:
       tags: [Auth]
+      summary: Step 2 of a password change. Requires the current password and the emailed security code (errors on `code` when it is wrong, used or expired; 5 wrong codes discard it).
       requestBody:
         required: true
-        content: { application/json: { schema: { type: object, required: [currentPassword, newPassword], properties: { currentPassword: { type: string }, newPassword: { type: string } } } } }
+        content: { application/json: { schema: { type: object, required: [currentPassword, newPassword, code], properties: { currentPassword: { type: string }, newPassword: { type: string }, code: { type: string, pattern: "^[0-9]{6}$" } } } } }
       responses:
         "204": { description: Changed }
         "400": { $ref: "#/components/responses/Problem" }
+        "429": { $ref: "#/components/responses/Problem" }
   /api/auth/confirm-email:
     post:
       tags: [Auth]

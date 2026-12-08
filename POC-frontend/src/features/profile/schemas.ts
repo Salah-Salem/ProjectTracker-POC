@@ -42,6 +42,18 @@ export const passwordSchema = z
   .refine((v) => v.newPassword === v.confirm, { path: ['confirm'], message: 'validation.passwordMismatch' });
 export type PasswordValues = z.infer<typeof passwordSchema>;
 
+/** The emailed security code for a password change: 6 digits, valid for 5 minutes (mirrors the service). */
+export const PASSWORD_CODE_LENGTH = 6;
+export const PASSWORD_CODE_TTL_MS = 5 * 60 * 1000;
+export const codeSchema = z.object({
+  code: z
+    .string()
+    .trim()
+    .min(1, 'validation.required')
+    .regex(/^\d{6}$/, 'profile.password.code.format'),
+});
+export type CodeValues = z.infer<typeof codeSchema>;
+
 /** The file name's last extension, lower-cased ("Me.PNG" → ".png"); '' when there is none. */
 export const fileExtension = (name: string) => {
   const dot = name.lastIndexOf('.');

@@ -15,7 +15,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261205192818_SimplifyProjects";
+    public override string LastMigrationId => "20261208194233_AddPasswordChangeCodes";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -432,6 +432,42 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("RecipientId", "ReadAt", "CreatedAt");
 
                 b.ToTable("Notifications");
+            });
+
+        modelBuilder.Entity("ProjectTracker.Domain.Entities.PasswordChangeCode", b =>
+            {
+                b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("CodeHash")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime>("ExpiresAt")
+                    .HasColumnType("TEXT");
+
+                b.Property<int>("FailedAttempts")
+                    .HasColumnType("INTEGER");
+
+                b.Property<DateTime?>("UsedAt")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("UserId")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ExpiresAt");
+
+                b.HasIndex("UserId");
+
+                b.ToTable("PasswordChangeCodes");
             });
 
         modelBuilder.Entity("ProjectTracker.Domain.Entities.Project", b =>
@@ -931,6 +967,15 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("ProjectTracker.Domain.Entities.AppUser", null)
                     .WithMany()
                     .HasForeignKey("RecipientId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("ProjectTracker.Domain.Entities.PasswordChangeCode", b =>
+            {
+                b.HasOne("ProjectTracker.Domain.Entities.AppUser", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired();
             });

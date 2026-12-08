@@ -287,6 +287,53 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/change-password/code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Step 1 of a password change. Checks the current password and emails a 6-digit security code, valid for 5 minutes and single use. A new request replaces the previous code. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        currentPassword: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Code emailed */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: date-time */
+                            expiresAt: string;
+                        };
+                    };
+                };
+                400: components["responses"]["Problem"];
+                429: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/change-password": {
         parameters: {
             query?: never;
@@ -296,6 +343,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** Step 2 of a password change. Requires the current password and the emailed security code (errors on `code` when it is wrong, used or expired; 5 wrong codes discard it). */
         post: {
             parameters: {
                 query?: never;
@@ -308,6 +356,7 @@ export interface paths {
                     "application/json": {
                         currentPassword: string;
                         newPassword: string;
+                        code: string;
                     };
                 };
             };
@@ -320,6 +369,7 @@ export interface paths {
                     content?: never;
                 };
                 400: components["responses"]["Problem"];
+                429: components["responses"]["Problem"];
             };
         };
         delete?: never;
