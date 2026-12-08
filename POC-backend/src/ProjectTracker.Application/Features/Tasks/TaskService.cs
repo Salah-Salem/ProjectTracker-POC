@@ -73,7 +73,7 @@ public sealed partial class TaskService(
         if (db.ExpectVersion(task, request.Version!.Value) is { } stale) return stale;
         if (request.TeamId != task.TeamId && !AccessService.CanCreateTask(ctx, request.TeamId))
             return Errors.Forbidden("Team Leaders can only move tasks between their own teams.");
-        if (await ValidateFieldsAsync(task.ProjectId, request.TeamId, request.StartDate, request.DueDate, request.Labels, ct) is { } invalid)
+        if (await ValidateFieldsAsync(task.ProjectId, request.TeamId, request.StartDate, request.DueDate, request.Labels, ct, existing: task) is { } invalid)
             return invalid;
 
         var oldDue = task.DueDate;
@@ -238,10 +238,16 @@ public sealed partial class TaskService(
         }
     }
 
-    private async Task<Error?> ValidateFieldsAsync(int projectId, int? teamId, DateOnly? start, DateOnly? due, List<string>? labels, CancellationToken ct)
+    /// <param name="existing">The task being edited (null on create). A start or due date that is set or changed must be
+    /// today (UTC) or later; an unchanged date is kept even if it has passed. Filters may still query past dates.</param>
+    private async Task<Error?> ValidateFieldsAsync(int projectId, int? teamId, DateOnly? start, DateOnly? due, List<string>? labels, CancellationToken ct,
+        WorkTask? existing = null)
     {
         var errors = new Dictionary<string, string[]>();
-        if (start is { } s && due is { } d && d < s) errors["dueDate"] = ["The due date cannot be before the start date."];
+        var today = TodayUtc;
+        if (start < today && start != existing?.StartDate) errors["startDate"] = ["The start date cannot be in the past."];
+        if (due < today && due != existing?.DueDate) errors["dueDate"] = ["The due date cannot be in the past."];
+        if (!errors.ContainsKey("dueDate") && start is { } s && due is { } d && d < s) errors["dueDate"] = ["The due date cannot be before the start date."];
         if (labels is not null)
         {
             if (labels.Count > WorkTask.MaxLabels) errors["labels"] = [$"At most {WorkTask.MaxLabels} labels are allowed."];

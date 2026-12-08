@@ -611,6 +611,7 @@
     "durationRange": "Enter between 1 minute and 24 hours.",
     "durationInvalid": "Enter whole hours and minutes (0–59).",
     "dateFuture": "The date can't be in the future.",
+    "datePast": "The date can't be in the past. Choose today or a later date.",
     "dateInvalid": "Enter a valid date.",
     "dateRange": "The start date must be on or before the end date.",
     "passwordMismatch": "The passwords don't match.",

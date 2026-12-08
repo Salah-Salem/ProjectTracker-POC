@@ -72,8 +72,8 @@ public class US3_TaskTests(TrackerFactory factory) : IClassFixture<TrackerFactor
         {
             title = "",
             estimatedMinutes = -1,
-            startDate = "2026-05-10",
-            dueDate = "2026-05-01",
+            startDate = "2030-05-10",
+            dueDate = "2030-05-01",
             labels = Enumerable.Range(0, 11).Select(i => $"l{i}").ToArray(),
         }).ShouldBe(HttpStatusCode.BadRequest);
         var fields = await res.ErrorFieldsAsync();
@@ -82,11 +82,22 @@ public class US3_TaskTests(TrackerFactory factory) : IClassFixture<TrackerFactor
 
         var res2 = await s.PmClient.PostAsJsonAsync($"/api/projects/{s.Project.Id}/tasks", new
         {
-            title = "ok", startDate = "2026-05-10", dueDate = "2026-05-01", labels = new[] { new string('x', 31) },
+            title = "ok", startDate = "2030-05-10", dueDate = "2030-05-01", labels = new[] { new string('x', 31) },
         }).ShouldBe(HttpStatusCode.BadRequest);
         var fields2 = await res2.ErrorFieldsAsync();
         Assert.Contains("dueDate", fields2);
         Assert.Contains("labels", fields2);
+
+        // Start and due dates cannot be in the past on create; today is allowed.
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var res3 = await s.PmClient.PostAsJsonAsync($"/api/projects/{s.Project.Id}/tasks", new
+        {
+            title = "late", startDate = today.AddDays(-1), dueDate = today.AddDays(-1),
+        }).ShouldBe(HttpStatusCode.BadRequest);
+        var fields3 = await res3.ErrorFieldsAsync();
+        Assert.Contains("startDate", fields3);
+        Assert.Contains("dueDate", fields3);
+        await CreateTaskAsync(s.PmClient, s.Project.Id, new { title = "today", startDate = today, dueDate = today });
 
         // A team from another project is refused.
         var other = await SetupAsync();
@@ -304,7 +315,9 @@ public class US3_TaskTests(TrackerFactory factory) : IClassFixture<TrackerFactor
         var member = await factory.CreateUserAsync(SystemRole.Member);
         await AddMemberAsync(s.PmClient, s.Project.Id, member.Id);
         var yesterday = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-1);
-        var task = await CreateTaskAsync(s.PmClient, s.Project.Id, new { title = "Edit me", assigneeId = member.Id, dueDate = yesterday });
+        var task = await CreateTaskAsync(s.PmClient, s.Project.Id, new { title = "Edit me", assigneeId = member.Id, dueDate = yesterday.AddDays(1) });
+        await factory.BackdateDueDateAsync(task.Id, yesterday);
+        task = await (await s.PmClient.GetAsync($"/api/tasks/{task.Id}")).ReadAsync<TaskResponse>();
         Assert.True(task.IsOverdue);
 
         var updated = await (await s.PmClient.PutAsJsonAsync($"/api/tasks/{task.Id}", new
@@ -326,13 +339,42 @@ public class US3_TaskTests(TrackerFactory factory) : IClassFixture<TrackerFactor
     }
 
     [Fact]
+    public async Task Update_RefusesChangingDatesToThePast_ButKeepsUnchangedPastDates()
+    {
+        var s = await SetupAsync();
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var task = await CreateTaskAsync(s.PmClient, s.Project.Id, new { title = "Dates", startDate = today, dueDate = today });
+        await factory.BackdateDueDateAsync(task.Id, today.AddDays(-3));
+        task = await (await s.PmClient.GetAsync($"/api/tasks/{task.Id}")).ReadAsync<TaskResponse>();
+
+        Task<HttpResponseMessage> Put(object? start, object? due, string title = "Dates") =>
+            s.PmClient.PutAsJsonAsync($"/api/tasks/{task.Id}", new { title, priority = "Medium", startDate = start, dueDate = due, version = task.Version });
+
+        // Changing a date to the past is refused.
+        var res = await Put(today.AddDays(-1), task.DueDate).ShouldBe(HttpStatusCode.BadRequest);
+        Assert.Contains("startDate", await res.ErrorFieldsAsync());
+        res = await Put(null, today.AddDays(-1)).ShouldBe(HttpStatusCode.BadRequest);
+        Assert.Contains("dueDate", await res.ErrorFieldsAsync());
+
+        // The due date cannot be before the start date.
+        res = await Put(today.AddDays(5), today.AddDays(2)).ShouldBe(HttpStatusCode.BadRequest);
+        Assert.Contains("dueDate", await res.ErrorFieldsAsync());
+
+        // An unchanged past due date does not block other edits.
+        var updated = await (await Put(null, task.DueDate, title: "Renamed").ShouldBe(HttpStatusCode.OK)).ReadAsync<TaskResponse>();
+        Assert.Equal("Renamed", updated.Title);
+        Assert.Equal(today.AddDays(-3), updated.DueDate);
+    }
+
+    [Fact]
     public async Task ProjectDetail_TaskCounts_And_CloseWithOpenTasks()
     {
         var s = await SetupAsync();
         var project = await (await s.PmClient.PatchAsJsonAsync($"/api/projects/{s.Project.Id}/status", new { status = "Active", version = s.Project.Version })
             .ShouldBe(HttpStatusCode.OK)).ReadAsync<ProjectResponse>();
         var yesterday = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-1);
-        await CreateTaskAsync(s.PmClient, s.Project.Id, new { title = "n", estimatedMinutes = 60, dueDate = yesterday });
+        var late = await CreateTaskAsync(s.PmClient, s.Project.Id, new { title = "n", estimatedMinutes = 60 });
+        await factory.BackdateDueDateAsync(late.Id, yesterday);
         var todo = await CreateTaskAsync(s.PmClient, s.Project.Id, new { title = "b", estimatedMinutes = 30 });
         await SetStatusAsync(s.PmClient, todo, WorkTaskStatus.ToDo);
         var done = await CreateTaskAsync(s.PmClient, s.Project.Id, new { title = "d" });

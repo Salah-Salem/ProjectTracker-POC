@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace ProjectTracker.IntegrationTests.Common;
@@ -74,6 +75,15 @@ public static partial class TestUsers
         using var scope = factory.Services.CreateScope();
         return await action(scope.ServiceProvider.GetRequiredService<AppDbContext>());
     }
+
+    /// <summary>Moves a task's due date into the past directly in the database (the API refuses past dates on create).</summary>
+    public static Task BackdateDueDateAsync(this TrackerFactory factory, int taskId, DateOnly dueDate) =>
+        factory.WithDbAsync(async db =>
+        {
+            var task = await db.Tasks.SingleAsync(t => t.Id == taskId);
+            task.DueDate = dueDate;
+            await db.SaveChangesAsync();
+        });
 
     /// <summary>Extracts the token query value from the link in the latest email to <paramref name="email"/>.</summary>
     public static string TokenFromLatestEmail(this TrackerFactory factory, string email)

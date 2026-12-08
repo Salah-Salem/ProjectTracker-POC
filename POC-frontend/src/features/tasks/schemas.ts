@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { utcToday } from 'lib/dates';
 import { parseDuration } from 'lib/duration';
 
 // data-model.md §5 "New / edit task".title, .description, .teamId, .priority, .assigneeId,
@@ -38,6 +39,21 @@ export const taskSchema = z
     }
   });
 export type TaskFormValues = z.infer<typeof taskSchema>;
+
+type TaskDates = Pick<TaskFormValues, 'startDate' | 'dueDate'>;
+
+/**
+ * A start or due date that is set or changed cannot be in the past (today, UTC, is allowed — the service uses the same date).
+ * On edit, pass the task's saved dates: an unchanged past date stays valid so other fields can still be saved.
+ * "Today" is read when validating, so a form left open past midnight UTC uses the current date. Filters are unaffected.
+ */
+export const taskSchemaFor = (original: TaskDates = { startDate: '', dueDate: '' }) =>
+  taskSchema.superRefine((v, ctx) => {
+    const today = utcToday();
+    for (const field of ['startDate', 'dueDate'] as const) {
+      if (v[field] && v[field] < today && v[field] !== original[field]) ctx.addIssue({ code: 'custom', path: [field], message: 'validation.datePast' });
+    }
+  });
 
 export const taskFormDefaults: TaskFormValues = {
   title: '',

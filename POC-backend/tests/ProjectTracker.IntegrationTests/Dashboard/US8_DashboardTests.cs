@@ -41,12 +41,14 @@ public class US8_DashboardTests : IAsyncLifetime
             tasks[name] = await (await client.PostAsJsonAsync($"/api/projects/{projectId}/tasks", body).ShouldBe(HttpStatusCode.Created)).ReadAsync<TaskResponse>();
 
         // P1: 4 tasks (one overdue, one blocked, one resolved), P2: 2 tasks, archived project: 1 task.
-        await Add("a1", pm1Client, p1.Id, new { title = "a1", priority = "High", teamId = team.Id, assigneeId = member.Id, dueDate = today.AddDays(-1), estimatedMinutes = 60 });
+        await Add("a1", pm1Client, p1.Id, new { title = "a1", priority = "High", teamId = team.Id, assigneeId = member.Id, estimatedMinutes = 60 });
+        await f.BackdateDueDateAsync(tasks["a1"].Id, today.AddDays(-1));
         await Add("a2", pm1Client, p1.Id, new { title = "a2", priority = "Low", teamId = team.Id, assigneeId = member.Id, dueDate = today.AddDays(3), estimatedMinutes = 30 });
         await Add("a3", pm1Client, p1.Id, new { title = "a3", priority = "Critical", assigneeId = leader.Id });
         await Add("a4", pm1Client, p1.Id, new { title = "a4", priority = "Medium" });
         await Add("b1", pm2Client, p2.Id, new { title = "b1", priority = "High", estimatedMinutes = 100 });
-        await Add("b2", pm2Client, p2.Id, new { title = "b2", priority = "High", dueDate = today.AddDays(-5) });
+        await Add("b2", pm2Client, p2.Id, new { title = "b2", priority = "High" });
+        await f.BackdateDueDateAsync(tasks["b2"].Id, today.AddDays(-5));
         await Add("z1", pm2Client, archived.Id, new { title = "z1" });
         await admin.PostAsync($"/api/projects/{archived.Id}/archive", null).ShouldBe(HttpStatusCode.NoContent);
 

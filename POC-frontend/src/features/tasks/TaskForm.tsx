@@ -9,13 +9,14 @@ import { ApiError } from 'lib/api/client';
 import { PRIORITIES, type ProjectDetail, type Task } from 'lib/api/types';
 import { applyApiError, type FormMessage } from 'lib/forms';
 import { splitMinutes } from 'lib/duration';
+import { utcToday } from 'lib/dates';
 import { assigneeOptions, canCreateTask, canEditTask, managesProject } from 'lib/permissions';
 import { useCurrentUser } from 'features/auth/me';
 import { useAssignableUsers } from 'features/users/hooks';
 import { useProject, useProjectMembers, useProjectTeams } from 'features/projects/hooks';
 import { Button, Card, ConflictBanner, Field, FormError, Input, PermissionMessage, QueryState, Select, SkeletonBlock, Textarea, useToast } from 'components/ui';
 import { useCreateTask, useTask, useUpdateTask } from './hooks';
-import { TASK_MAX, estimateOf, parseLabels, taskFormDefaults, taskSchema, type TaskFormValues } from './schemas';
+import { TASK_MAX, estimateOf, parseLabels, taskFormDefaults, taskSchemaFor, type TaskFormValues } from './schemas';
 
 const FIELDS = ['title', 'description', 'teamId', 'priority', 'assigneeId', 'startDate', 'dueDate', 'estimateMinutes', 'labels', 'allowSelfAssignment'] as const;
 const FIELD_HINTS = { estimatedMinutes: 'estimateMinutes' } as const;
@@ -108,19 +109,26 @@ function TaskFormBody({
   const [version, setVersion] = useState(task?.version ?? 0);
   const [formError, setFormError] = useState<FormMessage | null>(null);
   const [conflict, setConflict] = useState<ApiError | null>(null);
+  // The saved dates (on edit) stay valid even if they have passed; any new or changed date must be today or later.
+  const [initial] = useState<TaskFormValues>(() => (task ? toValues(task) : taskFormDefaults));
+  const [schema] = useState(() => taskSchemaFor(initial));
   const {
     register,
     handleSubmit,
     setError,
     control,
     formState: { errors },
-  } = useForm<TaskFormValues>({ resolver: zodResolver(taskSchema), defaultValues: task ? toValues(task) : taskFormDefaults });
+  } = useForm<TaskFormValues>({ resolver: zodResolver(schema), defaultValues: initial });
 
   const teamId = useWatch({ control, name: 'teamId' });
   const options = task
     ? []
     : assigneeOptions(me, project, teams, members, { teamId: teamId ? Number(teamId) : null, status: 'New', allowSelfAssignment: false, assignee: null }, everyone.data);
   const pending = create.isPending || update.isPending;
+  // Date pickers offer today (UTC) or later, and a due date on or after the start date.
+  const minDate = utcToday();
+  const startDate = useWatch({ control, name: 'startDate' });
+  const minDueDate = startDate && startDate > minDate ? startDate : minDate;
 
   const onError = (err: unknown) => {
     if (err instanceof ApiError && err.kind === 'Conflict' && task) {
@@ -241,10 +249,10 @@ function TaskFormBody({
             )}
           </Field>
           <Field label={t('fields.startDate')} optional error={errors.startDate}>
-            {({ id, describedBy, invalid }) => <Input id={id} type="date" aria-describedby={describedBy} invalid={invalid} {...register('startDate')} />}
+            {({ id, describedBy, invalid }) => <Input id={id} type="date" min={minDate} aria-describedby={describedBy} invalid={invalid} {...register('startDate')} />}
           </Field>
           <Field label={t('fields.dueDate')} optional error={errors.dueDate}>
-            {({ id, describedBy, invalid }) => <Input id={id} type="date" aria-describedby={describedBy} invalid={invalid} {...register('dueDate')} />}
+            {({ id, describedBy, invalid }) => <Input id={id} type="date" min={minDueDate} aria-describedby={describedBy} invalid={invalid} {...register('dueDate')} />}
           </Field>
           <fieldset className="flex flex-col gap-1.5" aria-describedby={errors.estimateMinutes ? 'estimate-error' : undefined}>
             <legend className="mb-1.5 text-sm font-medium text-navy-700 dark:text-white">
