@@ -101,8 +101,8 @@ public sealed class TimeLogService(IAppDbContext db, AccessService access, Audit
         if (query.From is { } from) q = q.Where(l => l.WorkDate >= from);
         if (query.To is { } to) q = q.Where(l => l.WorkDate <= to);
 
-        var byUser = await q.GroupBy(l => new { l.UserId, l.User!.DisplayName, l.User.Email })
-            .Select(g => new { g.Key.UserId, g.Key.DisplayName, g.Key.Email, Minutes = g.Sum(l => l.DurationMinutes) })
+        var byUser = await q.GroupBy(l => new { l.UserId, l.User!.DisplayName, l.User.Email, l.User.FirstName, l.User.LastName, HasPhoto = l.User.PhotoFileName != null })
+            .Select(g => new { g.Key.UserId, g.Key.DisplayName, g.Key.Email, g.Key.FirstName, g.Key.LastName, g.Key.HasPhoto, Minutes = g.Sum(l => l.DurationMinutes) })
             .ToListAsync(ct);
         var byTask = await q.GroupBy(l => new { l.TaskId, l.Task!.Key, l.Task.EstimatedMinutes })
             .Select(g => new { g.Key.TaskId, g.Key.Key, g.Key.EstimatedMinutes, Minutes = g.Sum(l => l.DurationMinutes) })
@@ -110,7 +110,7 @@ public sealed class TimeLogService(IAppDbContext db, AccessService access, Audit
 
         return new TimeSummaryResponse(
             byUser.Sum(u => u.Minutes),
-            byUser.OrderByDescending(u => u.Minutes).Select(u => new UserMinutes(new UserSummary(u.UserId, u.DisplayName, u.Email!), u.Minutes)).ToList(),
+            byUser.OrderByDescending(u => u.Minutes).Select(u => new UserMinutes(new UserSummary(u.UserId, u.DisplayName, u.Email!, u.FirstName, u.LastName, u.HasPhoto), u.Minutes)).ToList(),
             byTask.OrderBy(t => t.TaskId).Select(t => new TaskMinutes(t.TaskId, t.Key, t.EstimatedMinutes, t.Minutes)).ToList());
     }
 

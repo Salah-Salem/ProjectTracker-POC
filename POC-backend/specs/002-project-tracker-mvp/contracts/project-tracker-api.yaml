@@ -744,7 +744,13 @@ components:
 
     UserSummary:
       type: object
-      properties: { id: { type: string }, displayName: { type: string }, email: { type: string } }
+      properties:
+        id: { type: string }
+        displayName: { type: string }
+        email: { type: string }
+        firstName: { type: string }
+        lastName: { type: string }
+        hasPhoto: { type: boolean, description: "Fetch it from GET /api/users/{id}/photo." }
     AssignableUser:
       type: object
       properties:

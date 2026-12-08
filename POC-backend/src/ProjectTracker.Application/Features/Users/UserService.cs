@@ -49,7 +49,7 @@ public sealed partial class UserService(
         var users = await db.Users.AsNoTracking()
             .Where(u => u.IsActive && u.Role != SystemRole.Admin)
             .OrderBy(u => u.DisplayName).ThenBy(u => u.Id)
-            .Select(u => new AssignableUserResponse(new UserSummary(u.Id, u.DisplayName, u.Email!), u.Role))
+            .Select(u => new AssignableUserResponse(new UserSummary(u.Id, u.DisplayName, u.Email!, u.FirstName, u.LastName, u.PhotoFileName != null), u.Role))
             .ToListAsync(ct);
         return users;
     }

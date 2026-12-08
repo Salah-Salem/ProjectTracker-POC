@@ -2896,6 +2896,10 @@ export interface components {
             id: string;
             displayName: string;
             email: string;
+            firstName: string;
+            lastName: string;
+            /** @description Fetch it from GET /api/users/{id}/photo. */
+            hasPhoto: boolean;
         };
         AssignableUser: {
             user: components["schemas"]["UserSummary"];

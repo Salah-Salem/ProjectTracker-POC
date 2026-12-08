@@ -34,7 +34,7 @@ public record UserResponse(
 public record AssignableUserResponse(UserSummary User, SystemRole Role);
 
 /// <summary>Compact user reference used inside other resources (contract UserSummary).</summary>
-public record UserSummary(string Id, string DisplayName, string Email)
+public record UserSummary(string Id, string DisplayName, string Email, string FirstName, string LastName, bool HasPhoto)
 {
-    public static UserSummary? From(AppUser? u) => u is null ? null : new(u.Id, u.DisplayName, u.Email!);
+    public static UserSummary? From(AppUser? u) => u is null ? null : new(u.Id, u.DisplayName, u.Email!, u.FirstName, u.LastName, u.PhotoFileName != null);
 }

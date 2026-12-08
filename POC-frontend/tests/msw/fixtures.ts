@@ -21,11 +21,11 @@ import type {
 export const NOW = '2026-12-05T10:00:00Z';
 
 export const people = {
-  admin: { id: 'u-admin', displayName: 'Ada Admin', email: 'admin@example.test' },
-  pm: { id: 'u-pm', displayName: 'Paul Manager', email: 'pm@example.test' },
-  tl: { id: 'u-tl', displayName: 'Tara Leader', email: 'tl@example.test' },
-  member: { id: 'u-mem', displayName: 'Mona Member', email: 'member@example.test' },
-  other: { id: 'u-other', displayName: 'Omar Other', email: 'other@example.test' },
+  admin: { id: 'u-admin', displayName: 'Ada Admin', email: 'admin@example.test', firstName: 'Ada', lastName: 'Admin', hasPhoto: false },
+  pm: { id: 'u-pm', displayName: 'Paul Manager', email: 'pm@example.test', firstName: 'Paul', lastName: 'Manager', hasPhoto: false },
+  tl: { id: 'u-tl', displayName: 'Tara Leader', email: 'tl@example.test', firstName: 'Tara', lastName: 'Leader', hasPhoto: false },
+  member: { id: 'u-mem', displayName: 'Mona Member', email: 'member@example.test', firstName: 'Mona', lastName: 'Member', hasPhoto: false },
+  other: { id: 'u-other', displayName: 'Omar Other', email: 'other@example.test', firstName: 'Omar', lastName: 'Other', hasPhoto: false },
 } satisfies Record<string, UserSummary>;
 
 export type RoleKey = 'admin' | 'pm' | 'tl' | 'member';

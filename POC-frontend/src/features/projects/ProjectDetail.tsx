@@ -11,6 +11,7 @@ import { useFormat } from 'lib/use-format';
 import { useCurrentUser } from 'features/auth/me';
 import { ProjectTasks } from 'features/tasks/ProjectTasks';
 import { ProjectTeams } from 'features/teams/ProjectTeams';
+import { UserAvatar } from 'features/profile/UserAvatar';
 import { Badge, Card, DataTable, EmptyState, QueryState, StatusBadge, TabPanel, Tabs } from 'components/ui';
 import { StatusDistribution } from 'components/ui/StatusDistribution';
 import { useProject, useProjectMembers, useProjectTeams, useTimeSummary } from './hooks';
@@ -153,9 +154,12 @@ function Overview({ project }: { project: Project }) {
           {(data) => (
             <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {data.map((m) => (
-                <li key={m.user.id} className="flex flex-col rounded-xl border border-gray-100 px-3 py-2 dark:border-navy-700">
-                  <bdi className="font-medium text-navy-700 dark:text-white">{m.user.displayName}</bdi>
-                  <MemberRole role={m.role} teams={m.teams.map((x) => x.name)} />
+                <li key={m.user.id} className="flex items-center gap-3 rounded-xl border border-gray-100 px-3 py-2 dark:border-navy-700">
+                  <UserAvatar user={m.user} />
+                  <div className="flex min-w-0 flex-col">
+                    <bdi className="truncate font-medium text-navy-700 dark:text-white">{m.user.displayName}</bdi>
+                    <MemberRole role={m.role} teams={m.teams.map((x) => x.name)} />
+                  </div>
                 </li>
               ))}
             </ul>

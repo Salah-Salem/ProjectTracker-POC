@@ -12,6 +12,7 @@ import { canManageTeamMembers, canManageTeams, canRemoveTeamMembers, managesProj
 import { useAssignableUsers } from 'features/users/hooks';
 import { useFormat } from 'lib/use-format';
 import { useCurrentUser } from 'features/auth/me';
+import { UserAvatar } from 'features/profile/UserAvatar';
 import { useProject, useProjectMembers } from 'features/projects/hooks';
 import { Badge, Button, Card, ConfirmDialog, DataTable, Dialog, EmptyState, Field, FormError, QueryState, Select, SkeletonBlock, useToast } from 'components/ui';
 import { useAddTeamMember, useArchiveTeam, useRemoveTeamMember, useTeam } from './hooks';
@@ -161,14 +162,17 @@ function MembersCard({ team, canEditMembers, canRemoveMembers, pmId, candidates,
               id: 'person',
               header: t('members.person'),
               cell: (r) => (
-                <div className="flex flex-col">
-                  <span className="flex flex-wrap items-center gap-2">
-                    <bdi className="font-medium text-navy-700 dark:text-white">{r.user.displayName}</bdi>
-                    {team.teamLeader?.id === r.user.id && <Badge tone="blue">{t('members.leader')}</Badge>}
-                  </span>
-                  <span className="text-xs text-gray-600 dark:text-gray-400" dir="ltr">
-                    {r.user.email}
-                  </span>
+                <div className="flex items-center gap-3">
+                  <UserAvatar user={r.user} />
+                  <div className="flex flex-col">
+                    <span className="flex flex-wrap items-center gap-2">
+                      <bdi className="font-medium text-navy-700 dark:text-white">{r.user.displayName}</bdi>
+                      {team.teamLeader?.id === r.user.id && <Badge tone="blue">{t('members.leader')}</Badge>}
+                    </span>
+                    <span className="text-xs text-gray-600 dark:text-gray-400" dir="ltr">
+                      {r.user.email}
+                    </span>
+                  </div>
                 </div>
               ),
             },

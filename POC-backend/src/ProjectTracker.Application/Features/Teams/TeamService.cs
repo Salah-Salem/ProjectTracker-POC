@@ -23,7 +23,7 @@ public sealed partial class TeamService(
             .Where(t => t.ProjectId == projectId && !t.IsArchived)
             .OrderBy(t => t.Name)
             .Select(t => new TeamResponse(t.Id, t.ProjectId, t.Name, t.Description,
-                t.TeamLeader == null ? null : new UserSummary(t.TeamLeader.Id, t.TeamLeader.DisplayName, t.TeamLeader.Email!),
+                t.TeamLeader == null ? null : new UserSummary(t.TeamLeader.Id, t.TeamLeader.DisplayName, t.TeamLeader.Email!, t.TeamLeader.FirstName, t.TeamLeader.LastName, t.TeamLeader.PhotoFileName != null),
                 t.Members.Count(m => m.IsActive), t.IsArchived, t.Version))
             .ToListAsync(ct);
         return teams;
