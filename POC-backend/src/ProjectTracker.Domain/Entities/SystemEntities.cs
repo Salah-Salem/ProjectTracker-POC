@@ -5,6 +5,7 @@ public class Notification
 {
     public const int TitleMaxLength = 200;
     public const int MessageMaxLength = 1000;
+    public const int DataMaxLength = 2000;
 
     public long Id { get; set; }
     public required string RecipientId { get; set; }
@@ -13,6 +14,12 @@ public class Notification
     public required string Message { get; set; }
     public required string RelatedEntityType { get; set; }
     public int RelatedEntityId { get; set; }
+
+    /// <summary>
+    /// JSON object of the values the web app needs to show this notification in the reader's language
+    /// (task key, actor name, statuses...). <see cref="Title"/> and <see cref="Message"/> keep an English copy.
+    /// </summary>
+    public string? Data { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime? ReadAt { get; set; }
 }
@@ -28,6 +35,9 @@ public class EmailOutboxMessage
     public required string Recipient { get; set; }
     public required string TemplateKey { get; set; }
     public required string Payload { get; set; }
+
+    /// <summary>Language the email is written in (<see cref="AppLanguages"/>).</summary>
+    public string Language { get; set; } = AppLanguages.Default;
     public EmailStatus Status { get; set; } = EmailStatus.Pending;
     public int RetryCount { get; set; }
     public DateTime NextAttemptAt { get; set; }

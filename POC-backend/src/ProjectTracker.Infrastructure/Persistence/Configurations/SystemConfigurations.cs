@@ -11,6 +11,8 @@ public class AppUserConfiguration : IEntityTypeConfiguration<AppUser>
     {
         b.Property(u => u.FirstName).IsRequired().HasMaxLength(AppUser.NameMaxLength);
         b.Property(u => u.LastName).IsRequired().HasMaxLength(AppUser.NameMaxLength);
+        b.Property(u => u.FirstNameAr).HasMaxLength(AppUser.NameMaxLength);
+        b.Property(u => u.LastNameAr).HasMaxLength(AppUser.NameMaxLength);
         b.Property(u => u.DisplayName).IsRequired().HasMaxLength(AppUser.NameMaxLength);
         b.Property(u => u.JobTitle).HasMaxLength(AppUser.NameMaxLength);
         b.Property(u => u.PhoneNumber).HasMaxLength(AppUser.PhoneMaxLength);
@@ -37,6 +39,7 @@ public class NotificationConfiguration : IEntityTypeConfiguration<Notification>
         b.Property(n => n.Title).HasMaxLength(Notification.TitleMaxLength);
         b.Property(n => n.Message).HasMaxLength(Notification.MessageMaxLength);
         b.Property(n => n.RelatedEntityType).HasMaxLength(20);
+        b.Property(n => n.Data).HasMaxLength(Notification.DataMaxLength);
         b.HasOne<AppUser>().WithMany().HasForeignKey(n => n.RecipientId);
         b.HasIndex(n => new { n.RecipientId, n.ReadAt, n.CreatedAt });
     }
@@ -49,6 +52,7 @@ public class EmailOutboxConfiguration : IEntityTypeConfiguration<EmailOutboxMess
         b.ToTable("EmailOutbox");
         b.Property(m => m.Recipient).HasMaxLength(256);
         b.Property(m => m.TemplateKey).HasMaxLength(50);
+        b.Property(m => m.Language).HasMaxLength(AppUser.LanguageMaxLength).HasDefaultValue(AppLanguages.Default);
         b.Property(m => m.LastError).HasMaxLength(EmailOutboxMessage.LastErrorMaxLength);
         b.HasIndex(m => new { m.Status, m.NextAttemptAt });
     }

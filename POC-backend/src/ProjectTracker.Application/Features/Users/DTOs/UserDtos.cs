@@ -7,6 +7,8 @@ public record UserResponse(
     string? PendingEmail,
     string FirstName,
     string LastName,
+    string? FirstNameAr,
+    string? LastNameAr,
     string DisplayName,
     string? PhoneNumber,
     string? JobTitle,
@@ -19,7 +21,7 @@ public record UserResponse(
     DateTime CreatedAt)
 {
     public static UserResponse From(AppUser u) => new(
-        u.Id, u.Email!, u.PendingEmail, u.FirstName, u.LastName, u.DisplayName, u.PhoneNumber, u.JobTitle,
+        u.Id, u.Email!, u.PendingEmail, u.FirstName, u.LastName, u.FirstNameAr, u.LastNameAr, u.DisplayName, u.PhoneNumber, u.JobTitle,
         u.PreferredLanguage, u.PhotoFileName is not null, u.Role, u.IsActive, u.EmailConfirmed,
         EffectivePreferences(u), u.CreatedAt);
 

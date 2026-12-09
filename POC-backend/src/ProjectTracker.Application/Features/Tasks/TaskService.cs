@@ -90,7 +90,8 @@ public sealed partial class TaskService(
         if (oldDue != task.DueDate)
             notifications.Notify(task.AssigneeId, access.CallerId, NotificationType.TaskDueDateChanged,
                 $"{task.Key} due date changed", $"The due date of {task.Key} changed from {oldDue?.ToString("yyyy-MM-dd") ?? "none"} to {task.DueDate?.ToString("yyyy-MM-dd") ?? "none"}.",
-                NotificationEntities.Task, task.Id);
+                NotificationEntities.Task, task.Id,
+                new(NotificationData.ForTask(task)) { [NotificationData.From] = NotificationData.IsoDate(oldDue), [NotificationData.To] = NotificationData.IsoDate(task.DueDate) });
         audit.Record(access.CallerId, "task.updated", Entity, task.Id, new { DueDate = oldDue }, new { task.Title, task.TeamId, task.DueDate });
 
         if (await db.TrySaveAsync(ct) is { } saveError) return saveError;

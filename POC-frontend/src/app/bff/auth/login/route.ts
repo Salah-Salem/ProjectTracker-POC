@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { isTokenResponse, setSessionCookies } from 'lib/bff/cookies';
 import { checkClient } from 'lib/bff/guards';
-import { apiBaseUrl, BffError, callUpstream, logUpstreamFailure, problem, readJsonBody } from 'lib/bff/upstream';
+import { apiBaseUrl, BffError, callUpstream, logUpstreamFailure, problem, readJsonBody, siteLanguage } from 'lib/bff/upstream';
 
 // contracts/bff.md — `POST /bff/auth/login`: tokens go into HttpOnly cookies, never the body.
 export async function POST(req: NextRequest): Promise<Response> {
@@ -21,7 +21,8 @@ export async function POST(req: NextRequest): Promise<Response> {
     upstream = await callUpstream(
       new URL('/api/auth/login', apiBaseUrl()),
       'POST',
-      new Headers({ 'content-type': 'application/json', accept: 'application/json' }),
+      // The site language at sign-in is remembered on the account (for emails).
+      new Headers({ 'content-type': 'application/json', accept: 'application/json', 'accept-language': siteLanguage(req.headers) }),
       body ?? '{}',
     );
   } catch (e) {

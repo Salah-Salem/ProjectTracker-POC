@@ -10,6 +10,7 @@ import type { Notification } from 'lib/api/types';
 import { Skeleton } from 'components/ui';
 import { useInbox, useMarkAllRead, useMarkRead, useUnreadCount } from './hooks';
 import { useNotificationStream } from './realtime';
+import { useNotificationText, type NotificationText } from './text';
 
 /** Top-bar bell: live unread badge and a panel with the newest notifications. */
 export function NotificationBell() {
@@ -17,6 +18,7 @@ export function NotificationBell() {
   const t = useTranslations('notifications');
   const router = useRouter();
   const fmt = useFormat();
+  const describe = useNotificationText();
   const [open, setOpen] = useState(false);
   const panelId = useId();
   const root = useRef<HTMLDivElement>(null);
@@ -121,12 +123,7 @@ export function NotificationBell() {
                         className={cx('mt-1.5 h-2 w-2 shrink-0 rounded-full', n.readAt ? 'bg-transparent' : 'bg-brand-500')}
                       />
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-medium text-navy-700 dark:text-white" lang="en" dir="ltr">
-                          {n.title}
-                        </span>
-                        <span className="line-clamp-2 block text-xs text-gray-600 dark:text-gray-400" lang="en" dir="ltr">
-                          {n.message}
-                        </span>
+                        <NotificationLines text={describe(n)} />
                         <span className="mt-0.5 block text-[11px] text-gray-500">
                           {fmt.instant(n.createdAt)}
                           {!n.readAt && <span className="sr-only"> — {t('unread')}</span>}
@@ -141,5 +138,20 @@ export function NotificationBell() {
         </div>
       )}
     </div>
+  );
+}
+
+/** Title and message; the stored English copy (older notifications) is marked as English, left-to-right. */
+function NotificationLines({ text }: { text: NotificationText }) {
+  const english = text.translated ? {} : ({ lang: 'en', dir: 'ltr' } as const);
+  return (
+    <>
+      <span className="block truncate text-sm font-medium text-navy-700 dark:text-white" {...english}>
+        {text.title}
+      </span>
+      <span className="line-clamp-2 block text-xs text-gray-600 dark:text-gray-400" {...english}>
+        {text.message}
+      </span>
+    </>
   );
 }

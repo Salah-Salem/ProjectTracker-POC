@@ -31,7 +31,8 @@ public sealed partial class ProjectService(
         project.Key = await GenerateKeyAsync(project.Id, ct);
 
         notifications.Notify(project.ProjectManagerId, access.CallerId, NotificationType.ProjectManagerAssigned,
-            $"You manage {project.Key}", $"You were assigned as Project Manager of {project.Name}.", NotificationEntities.Project, project.Id);
+            $"You manage {project.Key}", $"You were assigned as Project Manager of {project.Name}.", NotificationEntities.Project, project.Id,
+                NotificationData.ForProject(project));
         audit.Record(access.CallerId, "project.created", Entity, project.Id, newValues: new { project.Key, project.Name, project.ProjectManagerId });
         await db.SaveChangesAsync(ct);
         logger.LogInformation("Project {ProjectId} ({Key}) created by {ActorId}", project.Id, project.Key, access.CallerId);
@@ -88,7 +89,8 @@ public sealed partial class ProjectService(
             project.ProjectManagerId = request.ProjectManagerId;
             await EnsureMemberAsync(project, request.ProjectManagerId!, ct);
             notifications.Notify(project.ProjectManagerId, access.CallerId, NotificationType.ProjectManagerAssigned,
-                $"You manage {project.Key}", $"You were assigned as Project Manager of {project.Name}.", NotificationEntities.Project, project.Id);
+                $"You manage {project.Key}", $"You were assigned as Project Manager of {project.Name}.", NotificationEntities.Project, project.Id,
+                NotificationData.ForProject(project));
             audit.Record(access.CallerId, "project.manager_changed", Entity, project.Id,
                 new { ProjectManagerId = oldPm }, new { project.ProjectManagerId });
         }
@@ -127,7 +129,8 @@ public sealed partial class ProjectService(
         {
             var members = await db.ProjectMembers.Where(m => m.ProjectId == project.Id && m.IsActive).Select(m => m.UserId).ToListAsync(ct);
             notifications.Notify(members, access.CallerId, NotificationType.ProjectStatusChanged,
-                $"{project.Key} is {to}", $"Project {project.Name} moved from {from} to {to}.", NotificationEntities.Project, project.Id);
+                $"{project.Key} is {to}", $"Project {project.Name} moved from {from} to {to}.", NotificationEntities.Project, project.Id,
+                new(NotificationData.ForProject(project)) { [NotificationData.From] = from.ToString(), [NotificationData.To] = to.ToString() });
         }
         audit.Record(access.CallerId, "project.status_changed", Entity, project.Id,
             new { Status = from.ToString() }, new { Status = to.ToString(), request.Override });

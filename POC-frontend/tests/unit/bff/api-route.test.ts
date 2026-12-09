@@ -67,7 +67,15 @@ describe('forwarding', () => {
     expect(c.headers.get('authorization')).toBe('Bearer at0');
     expect(c.headers.get('cookie')).toBeNull();
     expect(c.headers.get('x-forwarded-for')).toBeNull();
-    expect([...c.headers.keys()].sort()).toEqual(['accept', 'authorization', 'content-type']);
+    expect([...c.headers.keys()].sort()).toEqual(['accept', 'accept-language', 'authorization', 'content-type']);
+    expect(c.headers.get('accept-language')).toBe('en');
+  });
+
+  it("sends the site's language (cookie first, then the browser's) as Accept-Language", async () => {
+    upstream = () => json({});
+    await GET(req('projects', { cookies: { pt_at: 'a', pt_rt: 'r', pt_locale: 'ar' }, headers: { 'accept-language': 'en-US,en;q=0.9' } }), ctx('projects'));
+    await GET(req('projects', { cookies: { pt_at: 'a', pt_rt: 'r' }, headers: { 'accept-language': 'fr;q=1, ar-EG;q=0.8' } }), ctx('projects'));
+    expect(calls.map((c) => c.headers.get('accept-language'))).toEqual(['ar', 'ar']);
   });
 
   it('rewrites the Location header from /api to /bff/api', async () => {

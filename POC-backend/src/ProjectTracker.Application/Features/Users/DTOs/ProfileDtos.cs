@@ -13,6 +13,8 @@ public class UpdateProfileRequest
     [Required, StringLength(AppUser.NameMaxLength, MinimumLength = 1)] public string? FirstName { get; init; }
     [Required, StringLength(AppUser.NameMaxLength, MinimumLength = 1)] public string? LastName { get; init; }
     [Required, StringLength(AppUser.NameMaxLength, MinimumLength = 1)] public string? DisplayName { get; init; }
+    [StringLength(AppUser.NameMaxLength)] public string? FirstNameAr { get; init; }
+    [StringLength(AppUser.NameMaxLength)] public string? LastNameAr { get; init; }
     [StringLength(AppUser.PhoneMaxLength)] public string? PhoneNumber { get; init; }
     [StringLength(AppUser.NameMaxLength)] public string? JobTitle { get; init; }
     [StringLength(AppUser.LanguageMaxLength)] public string? PreferredLanguage { get; init; }
@@ -22,4 +24,10 @@ public class UpdateProfileRequest
 public class ChangeEmailRequest
 {
     [Required, EmailAddress, StringLength(256)] public string? NewEmail { get; init; }
+}
+
+/// <summary>The language the caller is using the site in (<c>en</c> or <c>ar</c>).</summary>
+public class LanguageRequest
+{
+    [Required, StringLength(AppUser.LanguageMaxLength)] public string? Language { get; init; }
 }

@@ -22,21 +22,44 @@ public sealed class ProfileService(
         var unknown = request.NotificationPreferences?.Keys.Where(k => !allowed.Contains(k)).ToList() ?? [];
         if (unknown.Count > 0)
             errors["notificationPreferences"] = [$"Only these email categories can be configured: {string.Join(", ", allowed)}."];
+        if (!string.IsNullOrWhiteSpace(request.PreferredLanguage) && AppLanguages.Normalize(request.PreferredLanguage) is null)
+            errors["preferredLanguage"] = [$"The language must be one of: {string.Join(", ", AppLanguages.Supported)}."];
         if (errors.Count > 0) return Errors.Validation(errors);
 
         var user = await db.Users.FirstAsync(u => u.Id == caller.Id, ct);
         user.FirstName = request.FirstName!.Trim();
         user.LastName = request.LastName!.Trim();
+        user.FirstNameAr = OrNull(request.FirstNameAr);
+        user.LastNameAr = OrNull(request.LastNameAr);
         user.DisplayName = request.DisplayName!.Trim();
-        user.PhoneNumber = string.IsNullOrWhiteSpace(request.PhoneNumber) ? null : request.PhoneNumber.Trim();
-        user.JobTitle = string.IsNullOrWhiteSpace(request.JobTitle) ? null : request.JobTitle.Trim();
-        user.PreferredLanguage = string.IsNullOrWhiteSpace(request.PreferredLanguage) ? null : request.PreferredLanguage.Trim();
+        user.PhoneNumber = OrNull(request.PhoneNumber);
+        user.JobTitle = OrNull(request.JobTitle);
+        user.PreferredLanguage = AppLanguages.Normalize(request.PreferredLanguage);
         if (request.NotificationPreferences is { } prefs)
             user.NotificationPreferences = new Dictionary<string, bool>(prefs);
 
         await db.SaveChangesAsync(ct);
         return UserResponse.From(user);
     }
+
+    /// <summary>
+    /// Remembers the language the caller is using the site in (sent when they switch language), so emails
+    /// and other messages sent to them while they are away use it.
+    /// </summary>
+    public async Task<Result> SetLanguageAsync(LanguageRequest request, CancellationToken ct)
+    {
+        var language = AppLanguages.Normalize(request.Language);
+        if (language is null) return Errors.Validation("language", $"The language must be one of: {string.Join(", ", AppLanguages.Supported)}.");
+        var user = await db.Users.FirstAsync(u => u.Id == caller.Id, ct);
+        if (user.PreferredLanguage != language)
+        {
+            user.PreferredLanguage = language;
+            await db.SaveChangesAsync(ct);
+        }
+        return Result.Ok();
+    }
+
+    private static string? OrNull(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     /// <summary>Starts an email change: the address is stored as pending and a confirmation link goes to it (Story 7 #6).</summary>
     public async Task<Result> RequestEmailChangeAsync(ChangeEmailRequest request, CancellationToken ct)
@@ -51,7 +74,7 @@ public sealed class ProfileService(
         user.PendingEmail = newEmail;
         var link = outbox.AppLink(
             $"confirm-email?userId={Uri.EscapeDataString(user.Id)}&email={Uri.EscapeDataString(newEmail)}&token={Uri.EscapeDataString(token)}");
-        outbox.Enqueue(EmailCategory.EmailChange, newEmail, EmailTemplateKeys.EmailChange, new() { ["name"] = user.DisplayName, ["link"] = link });
+        outbox.Enqueue(EmailCategory.EmailChange, newEmail, EmailTemplateKeys.EmailChange, new Dictionary<string, string> { ["link"] = link }.WithName("name", user));
         await db.SaveChangesAsync(ct);
         logger.LogInformation("User {UserId} requested an email change", user.Id);
         return Result.Ok();

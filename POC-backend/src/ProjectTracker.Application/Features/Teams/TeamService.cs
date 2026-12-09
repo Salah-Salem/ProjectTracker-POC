@@ -142,7 +142,8 @@ public sealed partial class TeamService(
         await JoinTeamAsync(team, userId, ct);
 
         notifications.Notify(userId, access.CallerId, NotificationType.TeamMemberAdded,
-            $"Added to team {team.Name}", $"You were added to team {team.Name} in {ctx.Project.Key}.", NotificationEntities.Project, team.ProjectId);
+            $"Added to team {team.Name}", $"You were added to team {team.Name} in {ctx.Project.Key}.", NotificationEntities.Project, team.ProjectId,
+            new(NotificationData.ForProject(ctx.Project)) { [NotificationData.TeamName] = team.Name });
         audit.Record(access.CallerId, "team.member_added", Entity, team.Id, newValues: new { UserId = userId });
         if (await db.TrySaveAsync(ct, "The user is already a member of this team.") is { } saveError) return saveError;
 
@@ -175,7 +176,8 @@ public sealed partial class TeamService(
             return leaveError; // also ends this team membership and clears the leader
 
         notifications.Notify(userId, access.CallerId, NotificationType.TeamMemberRemoved,
-            $"Removed from team {team.Name}", $"You were removed from team {team.Name} in {ctx.Project.Key}.", NotificationEntities.Project, team.ProjectId);
+            $"Removed from team {team.Name}", $"You were removed from team {team.Name} in {ctx.Project.Key}.", NotificationEntities.Project, team.ProjectId,
+            new(NotificationData.ForProject(ctx.Project)) { [NotificationData.TeamName] = team.Name });
         audit.Record(access.CallerId, "team.member_removed", Entity, team.Id, new { UserId = userId });
         if (await db.TrySaveAsync(ct) is { } saveError) return saveError;
         logger.LogInformation("User {UserId} removed from team {TeamId} by {ActorId}", userId, teamId, access.CallerId);

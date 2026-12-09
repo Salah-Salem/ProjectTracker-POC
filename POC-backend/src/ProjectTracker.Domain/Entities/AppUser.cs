@@ -11,6 +11,14 @@ public class AppUser : IdentityUser, ITimestamped
 
     public string FirstName { get; set; } = "";
     public string LastName { get; set; } = "";
+
+    /// <summary>Optional Arabic first and last name; shown (and used in Arabic emails) instead of the English ones when set.</summary>
+    public string? FirstNameAr { get; set; }
+    public string? LastNameAr { get; set; }
+
+    /// <summary>The full Arabic name, or null when no Arabic first name is set.</summary>
+    public string? ArabicName => string.IsNullOrWhiteSpace(FirstNameAr) ? null : $"{FirstNameAr} {LastNameAr}".Trim();
+
     public string DisplayName { get; set; } = "";
     public string? JobTitle { get; set; }
     public string? PreferredLanguage { get; set; }

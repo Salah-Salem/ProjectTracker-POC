@@ -11,6 +11,8 @@ import type { User } from 'lib/api/types';
 export type ProfileBody = {
   firstName: string;
   lastName: string;
+  firstNameAr: string | null;
+  lastNameAr: string | null;
   displayName: string;
   jobTitle: string | null;
   phoneNumber: string | null;
@@ -22,6 +24,8 @@ export type ProfileBody = {
 export const profileBody = (u: User, over: Partial<ProfileBody> = {}): ProfileBody => ({
   firstName: u.firstName,
   lastName: u.lastName,
+  firstNameAr: u.firstNameAr ?? null,
+  lastNameAr: u.lastNameAr ?? null,
   displayName: u.displayName,
   jobTitle: u.jobTitle ?? null,
   phoneNumber: u.phoneNumber ?? null,

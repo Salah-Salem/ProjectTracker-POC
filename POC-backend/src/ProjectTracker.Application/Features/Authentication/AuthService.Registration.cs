@@ -35,6 +35,7 @@ public sealed partial class AuthService
             LastName = lastName,
             DisplayName = string.IsNullOrWhiteSpace(request.DisplayName) ? $"{firstName} {lastName}" : request.DisplayName.Trim(),
             JobTitle = string.IsNullOrWhiteSpace(request.JobTitle) ? null : request.JobTitle.Trim(),
+            PreferredLanguage = language.Current,
             Role = SystemRole.Member,
             IsActive = true,
         };

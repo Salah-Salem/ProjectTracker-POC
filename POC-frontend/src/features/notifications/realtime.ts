@@ -1,11 +1,12 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { qk } from 'lib/api/query-keys';
 import type { Notification } from 'lib/api/types';
 import { useToastStore } from 'stores/StoreProvider';
 import { subscribe } from './connection';
+import { useNotificationText } from './text';
 
 const TASK_ASSIGNMENT = new Set(['TaskAssigned', 'TaskReassigned', 'TaskUnassigned', 'TaskSelfAssigned']);
 
@@ -29,13 +30,19 @@ function refreshFor(qc: QueryClient, n: Notification) {
 export function useNotificationStream() {
   const qc = useQueryClient();
   const pushToast = useToastStore((s) => s.push);
+  // Read through a ref so a language switch does not resubscribe.
+  const describe = useNotificationText();
+  const describeRef = useRef(describe);
+  useEffect(() => {
+    describeRef.current = describe;
+  });
 
   useEffect(
     () =>
       subscribe({
         onNotification: (n) => {
           void refreshFor(qc, n);
-          pushToast({ kind: 'info', messageKey: 'notifications.received', values: { title: n.title } });
+          pushToast({ kind: 'info', messageKey: 'notifications.received', values: { title: describeRef.current(n).title } });
         },
         onConnected: () => void qc.invalidateQueries({ queryKey: qk.notificationsAll() }),
         // The unread-count refetch gets the same 401 and the global handler signs the user out.

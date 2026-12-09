@@ -12,6 +12,10 @@ public static partial class UserEndpoints
                 (await profile.UpdateAsync(request, ct)).ToHttp())
             .WithName("UpdateMyProfile").WithSummary("Edit your profile (not your role or status)").Produces<UserResponse>();
 
+        group.MapPut("/me/language", async (LanguageRequest request, ProfileService profile, CancellationToken ct) =>
+                (await profile.SetLanguageAsync(request, ct)).ToHttp())
+            .WithName("SetMyLanguage").WithSummary("Remember the language you use the site in (for emails)");
+
         group.MapPost("/me/email", async (ChangeEmailRequest request, ProfileService profile, CancellationToken ct) =>
                 (await profile.RequestEmailChangeAsync(request, ct)).ToHttp(() => TypedResults.Accepted((string?)null)))
             .WithName("RequestEmailChange").WithSummary("Request an email change; confirmation is sent to the new address");

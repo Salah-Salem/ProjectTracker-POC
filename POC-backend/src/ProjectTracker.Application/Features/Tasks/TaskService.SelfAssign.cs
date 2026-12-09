@@ -32,9 +32,10 @@ public sealed partial class TaskService
         var leaderId = task.TeamId is { } teamId
             ? await db.Teams.Where(t => t.Id == teamId).Select(t => t.TeamLeaderId).FirstOrDefaultAsync(ct)
             : null;
-        var name = await db.Users.Where(u => u.Id == me).Select(u => u.DisplayName).FirstAsync(ct);
+        var actor = await db.Users.FirstAsync(u => u.Id == me, ct);
         notifications.Notify([task.ReporterId, leaderId], me, NotificationType.TaskSelfAssigned,
-            $"{task.Key} picked up", $"{name} self-assigned {task.Key} \"{task.Title}\".", NotificationEntities.Task, task.Id);
+            $"{task.Key} picked up", $"{actor.DisplayName} self-assigned {task.Key} \"{task.Title}\".", NotificationEntities.Task, task.Id,
+            NotificationData.ForTask(task).WithName(NotificationData.Actor, actor));
         audit.Record(me, "task.assignment_changed", Entity, task.Id, null, new { AssigneeId = me, Kind = nameof(AssignmentKind.SelfAssigned) });
         await db.SaveChangesAsync(ct);
 

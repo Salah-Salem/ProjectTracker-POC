@@ -44,6 +44,8 @@ export function me(role: RoleKey): User {
     pendingEmail: null,
     firstName,
     lastName,
+    firstNameAr: null,
+    lastNameAr: null,
     phoneNumber: null,
     jobTitle: null,
     preferredLanguage: null,

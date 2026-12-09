@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="{{lang}}" dir="{{dir}}" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="x-apple-disable-message-reformatting">
+<meta name="color-scheme" content="light only">
+<title>{{subject}}</title>
+<style>
+  body { margin: 0; padding: 0; width: 100% !important; -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; }
+  table { border-collapse: collapse; }
+  img { border: 0; outline: none; text-decoration: none; }
+  a { color: #4318FF; }
+  @media only screen and (max-width: 620px) {
+    .pt-container { width: 100% !important; }
+    .pt-pad { padding-left: 24px !important; padding-right: 24px !important; }
+    .pt-button a { display: block !important; }
+  }
+</style>
+</head>
+<body style="margin:0;padding:0;background-color:#F4F7FE;">
+  <div style="display:none;max-height:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;color:#F4F7FE;">{{preheader}}&#8203;&nbsp;&#8203;&nbsp;&#8203;&nbsp;&#8203;&nbsp;&#8203;&nbsp;&#8203;&nbsp;</div>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#F4F7FE;">
+    <tr>
+      <td align="center" style="padding:32px 12px;">
+        <table role="presentation" class="pt-container" width="600" cellpadding="0" cellspacing="0" border="0" style="width:600px;max-width:600px;">
+          <!-- Brand -->
+          <tr>
+            <td align="{{align}}" style="padding:0 8px 20px 8px;" dir="{{dir}}">
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                  <td width="40" height="40" align="center" valign="middle" style="width:40px;height:40px;background-color:#4318FF;border-radius:10px;font-family:Arial,Helvetica,sans-serif;font-size:16px;font-weight:700;color:#ffffff;">PT</td>
+                  <td style="padding:0 12px;font-family:{{font}};font-size:18px;font-weight:700;color:#1B254B;">{{brand}}</td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          <!-- Card -->
+          <tr>
+            <td style="background-color:#ffffff;border-radius:16px;box-shadow:0 18px 40px rgba(112,144,176,0.12);overflow:hidden;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                <tr><td height="6" style="height:6px;line-height:6px;font-size:0;background-color:#4318FF;background-image:linear-gradient(90deg,#4318FF,#868CFF);border-radius:16px 16px 0 0;">&nbsp;</td></tr>
+                <tr>
+                  <td class="pt-pad" dir="{{dir}}" align="{{align}}" style="padding:36px 40px 12px 40px;font-family:{{font}};font-size:15px;line-height:1.65;color:#1B254B;text-align:{{align}};">
+                    {{content}}
+                  </td>
+                </tr>
+                {{button}}
+                <tr>
+                  <td class="pt-pad" dir="{{dir}}" align="{{align}}" style="padding:8px 40px 36px 40px;font-family:{{font}};font-size:14px;line-height:1.6;color:#707EAE;text-align:{{align}};">
+                    {{signoff}}
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          {{fallback}}
+          <!-- Footer -->
+          <tr>
+            <td align="center" dir="{{dir}}" style="padding:24px 24px 0 24px;font-family:{{font}};font-size:12px;line-height:1.6;color:#A3AED0;text-align:center;">
+              {{footer}}<br>
+              &copy; {{year}} {{brand}}
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>

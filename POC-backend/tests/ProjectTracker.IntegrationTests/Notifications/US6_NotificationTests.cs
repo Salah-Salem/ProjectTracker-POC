@@ -159,7 +159,8 @@ public class US6_NotificationTests(TrackerFactory factory) : IClassFixture<Track
             var mail = factory.Emails.To(member.Email!).Last();
             Assert.Contains(task2.Key, mail.Subject);
             Assert.Contains(s.Project.Name, mail.HtmlBody);
-            Assert.Contains("2030-06-15", mail.HtmlBody);
+            Assert.Contains("Saturday, June 15, 2030", mail.HtmlBody); // formatted for the reader, not ISO
+            Assert.Contains("dir=\"ltr\"", mail.HtmlBody);
             Assert.Contains($"http://tracker.test/tasks/{task2.Id}", mail.HtmlBody);
             _ = task;
         }

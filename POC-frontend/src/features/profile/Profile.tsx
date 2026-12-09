@@ -3,7 +3,10 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
+import { useRouter } from 'next/navigation';
+import { isLocale } from 'i18n/locale';
+import { useUiStore } from 'stores/StoreProvider';
 import { useMe } from 'features/auth/hooks';
 import { isApiError } from 'lib/api/client';
 import type { User } from 'lib/api/types';
@@ -130,6 +133,9 @@ function DetailsSection({ user }: { user: User }) {
   const t = useTranslations('profile');
   const toast = useToast();
   const update = useUpdateProfile();
+  const locale = useLocale();
+  const router = useRouter();
+  const setLocale = useUiStore((s) => s.setLocale);
   const [formError, setFormError] = useState<FormMessage | null>(null);
   const language = (LANGUAGES as readonly string[]).includes(user.preferredLanguage ?? '') ? (user.preferredLanguage ?? '') : '';
   const {
@@ -143,6 +149,8 @@ function DetailsSection({ user }: { user: User }) {
     defaultValues: {
       firstName: user.firstName,
       lastName: user.lastName,
+      firstNameAr: user.firstNameAr ?? '',
+      lastNameAr: user.lastNameAr ?? '',
       displayName: user.displayName,
       jobTitle: user.jobTitle ?? '',
       phoneNumber: user.phoneNumber ?? '',
@@ -156,6 +164,8 @@ function DetailsSection({ user }: { user: User }) {
       profileBody(user, {
         firstName: v.firstName,
         lastName: v.lastName,
+        firstNameAr: v.firstNameAr || null,
+        lastNameAr: v.lastNameAr || null,
         displayName: v.displayName,
         jobTitle: v.jobTitle || null,
         phoneNumber: v.phoneNumber || null,
@@ -165,9 +175,11 @@ function DetailsSection({ user }: { user: User }) {
         onSuccess: (saved) => {
           reset({ ...v, displayName: saved.displayName });
           toast.success('profile.details.done');
+          // The preferred language is the site's language too: show the site in the one just chosen.
+          if (isLocale(saved.preferredLanguage) && saved.preferredLanguage !== locale) setLocale(saved.preferredLanguage, () => router.refresh());
         },
         onError: (err) =>
-          setFormError(applyApiError(err, setError, { fields: ['firstName', 'lastName', 'displayName', 'jobTitle', 'phoneNumber', 'preferredLanguage'] })),
+          setFormError(applyApiError(err, setError, { fields: ['firstName', 'lastName', 'firstNameAr', 'lastNameAr', 'displayName', 'jobTitle', 'phoneNumber', 'preferredLanguage'] })),
       },
     );
   });
@@ -184,7 +196,18 @@ function DetailsSection({ user }: { user: User }) {
           <Field label={t('fields.lastName')} error={errors.lastName} errorValues={max}>
             {({ id, describedBy, invalid }) => <Input id={id} autoComplete="family-name" aria-describedby={describedBy} invalid={invalid} {...register('lastName')} />}
           </Field>
+          <Field label={t('fields.firstNameAr')} optional error={errors.firstNameAr} errorValues={max}>
+            {({ id, describedBy, invalid }) => (
+              <Input id={id} dir="rtl" lang="ar" autoComplete="off" aria-describedby={describedBy} invalid={invalid} {...register('firstNameAr')} />
+            )}
+          </Field>
+          <Field label={t('fields.lastNameAr')} optional error={errors.lastNameAr} errorValues={max}>
+            {({ id, describedBy, invalid }) => (
+              <Input id={id} dir="rtl" lang="ar" autoComplete="off" aria-describedby={describedBy} invalid={invalid} {...register('lastNameAr')} />
+            )}
+          </Field>
         </div>
+        <p className="-mt-2 text-xs text-gray-600 dark:text-gray-400">{t('details.arabicNameHint')}</p>
         <Field label={t('fields.displayName')} hint={t('details.displayNameHint')} error={errors.displayName} errorValues={max}>
           {({ id, describedBy, invalid }) => <Input id={id} autoComplete="nickname" aria-describedby={describedBy} invalid={invalid} {...register('displayName')} />}
         </Field>

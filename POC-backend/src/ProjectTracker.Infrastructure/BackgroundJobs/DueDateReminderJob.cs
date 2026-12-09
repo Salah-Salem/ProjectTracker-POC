@@ -48,14 +48,15 @@ public sealed class DueDateReminderJob(IServiceScopeFactory scopes, TimeProvider
             notifications.Notify(task.AssigneeId, actorId: null, overdue ? NotificationType.TaskOverdue : NotificationType.TaskDueSoon,
                 overdue ? $"{task.Key} is overdue" : $"{task.Key} is due today",
                 $"{task.Key} \"{task.Title}\" {(overdue ? "was" : "is")} due on {task.DueDate:yyyy-MM-dd}.",
-                NotificationEntities.Task, task.Id);
+                NotificationEntities.Task, task.Id,
+                new(NotificationData.ForTask(task)) { [NotificationData.DueDate] = NotificationData.IsoDate(task.DueDate) });
             await outbox.EnqueueAsync(EmailCategory.DueDateReminder, task.Assignee!, EmailTemplateKeys.DueDateReminder, new()
             {
                 ["projectName"] = task.Project!.Name,
                 ["taskKey"] = task.Key,
                 ["taskTitle"] = task.Title,
-                ["dueDate"] = task.DueDate!.Value.ToString("yyyy-MM-dd"),
-                ["dueState"] = overdue ? "is overdue" : "is due today",
+                ["dueDate"] = NotificationData.IsoDate(task.DueDate),
+                ["dueState"] = overdue ? "overdue" : "dueToday",
                 ["link"] = outbox.AppLink($"tasks/{task.Id}"),
             }, ct);
 

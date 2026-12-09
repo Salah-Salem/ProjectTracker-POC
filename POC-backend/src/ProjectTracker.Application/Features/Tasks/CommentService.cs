@@ -37,11 +37,13 @@ public sealed class CommentService(IAppDbContext db, AccessService access, INoti
         var snippet = Snippet(content);
         var mentioned = await MentionableAsync(task.ProjectId, CommentMentions.UserIds(content), ct);
         NotifyMentioned(task, author, mentioned, snippet);
+        var commentData = NotificationData.ForTask(task).WithName(NotificationData.Actor, author);
+        commentData[NotificationData.Snippet] = snippet;
         var leaderIds = await TeamLeadersToNotifyAsync(task, access.CallerId, ct);
         string?[] watchers = [task.AssigneeId, task.ReporterId, .. leaderIds];
         // Someone both watching the task and mentioned gets only the (more specific) mention.
         notifications.Notify(watchers.Where(id => id is null || !mentioned.Contains(id)), access.CallerId, NotificationType.TaskCommented,
-            $"New comment on {task.Key}", $"{author.DisplayName} commented on {task.Key}: {snippet}", NotificationEntities.Task, task.Id);
+            $"New comment on {task.Key}", $"{author.DisplayName} commented on {task.Key}: {snippet}", NotificationEntities.Task, task.Id, commentData);
         await db.SaveChangesAsync(ct);
 
         comment.Author = author;
@@ -90,7 +92,8 @@ public sealed class CommentService(IAppDbContext db, AccessService access, INoti
 
     private void NotifyMentioned(WorkTask task, AppUser author, IReadOnlySet<string> mentioned, string snippet) =>
         notifications.Notify(mentioned, access.CallerId, NotificationType.TaskMentioned,
-            $"You were mentioned on {task.Key}", $"{author.DisplayName} mentioned you on {task.Key}: {snippet}", NotificationEntities.Task, task.Id);
+            $"You were mentioned on {task.Key}", $"{author.DisplayName} mentioned you on {task.Key}: {snippet}", NotificationEntities.Task, task.Id,
+            new(NotificationData.ForTask(task).WithName(NotificationData.Actor, author)) { [NotificationData.Snippet] = snippet });
 
     /// <summary>
     /// The mentioned users who can see the task — active users who are active members of its project or its

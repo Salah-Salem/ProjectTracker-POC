@@ -30,6 +30,7 @@ public static class DependencyInjection
         services.AddScoped<ISignInService, SignInService>();
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentUser, HttpCurrentUser>();
+        services.AddScoped<IRequestLanguage, HttpRequestLanguage>();
         services.AddSingleton(TimeProvider.System);
 
         // ---- Notifications, files ----

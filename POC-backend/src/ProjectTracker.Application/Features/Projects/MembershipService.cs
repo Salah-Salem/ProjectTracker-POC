@@ -71,15 +71,15 @@ public sealed partial class MembershipService(
         }
 
         notifications.Notify(user.Id, access.CallerId, NotificationType.ProjectMemberAdded,
-            $"Added to {project.Key}", $"You were added to project {project.Name}.", NotificationEntities.Project, project.Id);
-        var actor = await db.Users.Where(u => u.Id == access.CallerId).Select(u => u.DisplayName).FirstOrDefaultAsync(ct) ?? "An administrator";
-        await outbox.EnqueueAsync(EmailCategory.ProjectMembership, user, EmailTemplateKeys.ProjectMembership, new()
+            $"Added to {project.Key}", $"You were added to project {project.Name}.", NotificationEntities.Project, project.Id,
+            NotificationData.ForProject(project));
+        var actor = await db.Users.FirstOrDefaultAsync(u => u.Id == access.CallerId, ct);
+        await outbox.EnqueueAsync(EmailCategory.ProjectMembership, user, EmailTemplateKeys.ProjectMembership, new Dictionary<string, string>
         {
-            ["actor"] = actor,
             ["projectName"] = project.Name,
             ["projectKey"] = project.Key,
             ["link"] = outbox.AppLink($"projects/{project.Id}"),
-        }, ct);
+        }.WithName("actor", actor, "An administrator"), ct);
         audit.Record(access.CallerId, "project.member_added", Entity, project.Id, newValues: new { UserId = user.Id });
     }
 
@@ -123,7 +123,8 @@ public sealed partial class MembershipService(
         foreach (var team in ledTeams) team.TeamLeaderId = null;
 
         notifications.Notify(userId, access.CallerId, NotificationType.ProjectMemberRemoved,
-            $"Removed from {project.Key}", $"You were removed from project {project.Name}.", NotificationEntities.Project, project.Id);
+            $"Removed from {project.Key}", $"You were removed from project {project.Name}.", NotificationEntities.Project, project.Id,
+            NotificationData.ForProject(project));
         audit.Record(access.CallerId, "project.member_removed", Entity, project.Id, new { UserId = userId });
         return null;
     }

@@ -750,12 +750,14 @@
     "subtitle": "بياناتك وصورتك وبريد تسجيل الدخول وكلمة المرور وتفضيلات البريد.",
     "discard": "تجاهل التغييرات",
     "fields": {
-      "firstName": "الاسم الأول",
-      "lastName": "اسم العائلة",
+      "firstName": "الاسم الأول (بالإنجليزية)",
+      "lastName": "اسم العائلة (بالإنجليزية)",
       "displayName": "الاسم المعروض",
       "jobTitle": "المسمى الوظيفي",
       "phoneNumber": "رقم الهاتف",
-      "preferredLanguage": "اللغة المفضلة"
+      "preferredLanguage": "اللغة المفضلة",
+      "firstNameAr": "الاسم الأول (بالعربية)",
+      "lastNameAr": "اسم العائلة (بالعربية)"
     },
     "photo": {
       "title": "الصورة",
@@ -771,10 +773,11 @@
     "details": {
       "title": "البيانات الشخصية",
       "displayNameHint": "الاسم الذي يراه الآخرون.",
-      "languageHint": "تُستخدم في الرسائل المرسلة إليك.",
+      "languageHint": "تُرسل إليك الرسائل بهذه اللغة، ويتحدّث تلقائيًا عند تغيير لغة الموقع.",
       "languageNotSet": "غير محددة",
       "submit": "حفظ البيانات",
-      "done": "تم حفظ بياناتك."
+      "done": "تم حفظ بياناتك.",
+      "arabicNameHint": "يُستخدم اسمك العربي في الرسائل والإشعارات العربية. اتركه فارغًا لاستخدام اسمك الإنجليزي."
     },
     "email": {
       "title": "بريد تسجيل الدخول",
@@ -837,6 +840,73 @@
     "empty": "لا توجد إشعارات بعد.",
     "loadFailed": "تعذّر تحميل الإشعارات.",
     "unread": "غير مقروء",
-    "received": "إشعار جديد: {title}"
+    "received": "إشعار جديد: {title}",
+    "noDate": "بدون تاريخ",
+    "types": {
+      "TaskAssigned": {
+        "title": "أُسندت إليك المهمة {taskKey}",
+        "message": "أُسندت إليك المهمة {taskKey} «{taskTitle}» في مشروع {projectName}."
+      },
+      "TaskReassigned": {
+        "title": "أُعيد إسناد المهمة {taskKey} إليك",
+        "message": "أُعيد إسناد المهمة {taskKey} «{taskTitle}» في مشروع {projectName} إليك."
+      },
+      "TaskUnassigned": {
+        "title": "أُلغي إسناد المهمة {taskKey}",
+        "message": "لم تعد مسؤولًا عن المهمة {taskKey} «{taskTitle}»."
+      },
+      "TaskSelfAssigned": {
+        "title": "استُلمت المهمة {taskKey}",
+        "message": "أسند {actor} المهمة {taskKey} «{taskTitle}» إلى نفسه."
+      },
+      "TaskStatusChanged": {
+        "title": "المهمة {taskKey}: {to}",
+        "message": "انتقلت المهمة {taskKey} «{taskTitle}» من {from} إلى {to}."
+      },
+      "TaskDueDateChanged": {
+        "title": "تغيّر موعد استحقاق {taskKey}",
+        "message": "تغيّر موعد استحقاق المهمة {taskKey} من {from} إلى {to}."
+      },
+      "TaskCommented": {
+        "title": "تعليق جديد على {taskKey}",
+        "message": "علّق {actor} على المهمة {taskKey}: {snippet}"
+      },
+      "TaskMentioned": {
+        "title": "تمت الإشارة إليك في {taskKey}",
+        "message": "أشار إليك {actor} في المهمة {taskKey}: {snippet}"
+      },
+      "ProjectMemberAdded": {
+        "title": "أُضفت إلى {projectKey}",
+        "message": "أُضفت إلى مشروع {projectName}."
+      },
+      "ProjectMemberRemoved": {
+        "title": "أُزلت من {projectKey}",
+        "message": "أُزلت من مشروع {projectName}."
+      },
+      "TeamMemberAdded": {
+        "title": "أُضفت إلى فريق {teamName}",
+        "message": "أُضفت إلى فريق {teamName} في {projectKey}."
+      },
+      "TeamMemberRemoved": {
+        "title": "أُزلت من فريق {teamName}",
+        "message": "أُزلت من فريق {teamName} في {projectKey}."
+      },
+      "ProjectStatusChanged": {
+        "title": "المشروع {projectKey}: {to}",
+        "message": "انتقل مشروع {projectName} من {from} إلى {to}."
+      },
+      "TaskDueSoon": {
+        "title": "المهمة {taskKey} مستحقة اليوم",
+        "message": "المهمة {taskKey} «{taskTitle}» مستحقة في {dueDate}."
+      },
+      "TaskOverdue": {
+        "title": "المهمة {taskKey} متأخرة",
+        "message": "كان موعد استحقاق المهمة {taskKey} «{taskTitle}» في {dueDate}."
+      },
+      "ProjectManagerAssigned": {
+        "title": "أصبحت مدير المشروع {projectKey}",
+        "message": "عُيّنت مديرًا لمشروع {projectName}."
+      }
+    }
   }
 }

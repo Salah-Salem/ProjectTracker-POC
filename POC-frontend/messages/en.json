@@ -755,7 +755,9 @@
       "displayName": "Display name",
       "jobTitle": "Job title",
       "phoneNumber": "Phone number",
-      "preferredLanguage": "Preferred language"
+      "preferredLanguage": "Preferred language",
+      "firstNameAr": "First name (Arabic)",
+      "lastNameAr": "Last name (Arabic)"
     },
     "photo": {
       "title": "Photo",
@@ -771,10 +773,11 @@
     "details": {
       "title": "Personal details",
       "displayNameHint": "How your name appears to others.",
-      "languageHint": "Used for emails sent to you.",
+      "languageHint": "Emails are sent to you in this language. Switching the site language also updates it.",
       "languageNotSet": "Not set",
       "submit": "Save details",
-      "done": "Your details were saved."
+      "done": "Your details were saved.",
+      "arabicNameHint": "Your Arabic name is used in Arabic emails and messages. Leave it empty to use your English name."
     },
     "email": {
       "title": "Sign-in email",
@@ -837,6 +840,73 @@
     "empty": "You have no notifications yet.",
     "loadFailed": "Could not load notifications.",
     "unread": "unread",
-    "received": "New notification: {title}"
+    "received": "New notification: {title}",
+    "noDate": "none",
+    "types": {
+      "TaskAssigned": {
+        "title": "{taskKey} assigned to you",
+        "message": "You were assigned {taskKey} “{taskTitle}” in {projectName}."
+      },
+      "TaskReassigned": {
+        "title": "{taskKey} reassigned to you",
+        "message": "{taskKey} “{taskTitle}” in {projectName} was reassigned to you."
+      },
+      "TaskUnassigned": {
+        "title": "{taskKey} unassigned",
+        "message": "You are no longer assigned to {taskKey} “{taskTitle}”."
+      },
+      "TaskSelfAssigned": {
+        "title": "{taskKey} picked up",
+        "message": "{actor} self-assigned {taskKey} “{taskTitle}”."
+      },
+      "TaskStatusChanged": {
+        "title": "{taskKey} is {to}",
+        "message": "{taskKey} “{taskTitle}” moved from {from} to {to}."
+      },
+      "TaskDueDateChanged": {
+        "title": "{taskKey} due date changed",
+        "message": "The due date of {taskKey} changed from {from} to {to}."
+      },
+      "TaskCommented": {
+        "title": "New comment on {taskKey}",
+        "message": "{actor} commented on {taskKey}: {snippet}"
+      },
+      "TaskMentioned": {
+        "title": "You were mentioned on {taskKey}",
+        "message": "{actor} mentioned you on {taskKey}: {snippet}"
+      },
+      "ProjectMemberAdded": {
+        "title": "Added to {projectKey}",
+        "message": "You were added to project {projectName}."
+      },
+      "ProjectMemberRemoved": {
+        "title": "Removed from {projectKey}",
+        "message": "You were removed from project {projectName}."
+      },
+      "TeamMemberAdded": {
+        "title": "Added to team {teamName}",
+        "message": "You were added to team {teamName} in {projectKey}."
+      },
+      "TeamMemberRemoved": {
+        "title": "Removed from team {teamName}",
+        "message": "You were removed from team {teamName} in {projectKey}."
+      },
+      "ProjectStatusChanged": {
+        "title": "{projectKey} is {to}",
+        "message": "Project {projectName} moved from {from} to {to}."
+      },
+      "TaskDueSoon": {
+        "title": "{taskKey} is due today",
+        "message": "{taskKey} “{taskTitle}” is due on {dueDate}."
+      },
+      "TaskOverdue": {
+        "title": "{taskKey} is overdue",
+        "message": "{taskKey} “{taskTitle}” was due on {dueDate}."
+      },
+      "ProjectManagerAssigned": {
+        "title": "You manage {projectKey}",
+        "message": "You were assigned as Project Manager of {projectName}."
+      }
+    }
   }
 }

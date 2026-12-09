@@ -25,7 +25,7 @@ export function Topbar({ userMenu }: { userMenu?: ReactNode }) {
         <MdMenu aria-hidden="true" className="h-6 w-6" />
       </button>
       <div className="ms-auto flex items-center gap-1">
-        <LanguageSwitcher />
+        <LanguageSwitcher remember />
         <ThemeToggle />
         {userMenu}
       </div>

@@ -1,5 +1,6 @@
 // Server-only: path guard and upstream request builder (contracts/bff.md).
 import { NextResponse } from 'next/server';
+import { LOCALE_COOKIE, resolveLocale, type Locale } from 'i18n/locale';
 
 export const MAX_BODY_BYTES = 1024 * 1024;
 /** The service accepts photos up to 2 MiB; leave room for the multipart envelope. */
@@ -57,13 +58,26 @@ export function isPublicEndpoint(segments: string[]): boolean {
   return segments.length === 2 && segments[0] === 'auth' && PUBLIC_AUTH.has(segments[1]);
 }
 
-/** Only Accept and Content-Type pass; Authorization is added from the session cookie. */
+/** The language the site is shown in for this request: the language cookie, else the browser's Accept-Language. */
+export function siteLanguage(incoming: Headers): Locale {
+  const cookie = (incoming.get('cookie') ?? '')
+    .split(';')
+    .map((part) => part.trim().split('='))
+    .find(([name]) => name === LOCALE_COOKIE)?.[1];
+  return resolveLocale(cookie, incoming.get('accept-language'));
+}
+
+/**
+ * Only Accept and Content-Type pass; Authorization is added from the session cookie. Accept-Language is set to the
+ * site's language (not the browser's), so the service writes emails in the language the user sees the site in.
+ */
 export function forwardHeaders(incoming: Headers, accessToken?: string): Headers {
   const out = new Headers();
   for (const name of FORWARDED_HEADERS) {
     const v = incoming.get(name);
     if (v) out.set(name, v);
   }
+  out.set('accept-language', siteLanguage(incoming));
   if (!out.has('accept')) out.set('accept', 'application/json');
   if (accessToken) out.set('authorization', `Bearer ${accessToken}`);
   return out;

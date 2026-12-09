@@ -11,6 +11,7 @@ public sealed partial class AuthService(
     IMemoryCache cache,
     IAppDbContext db,
     IEmailOutbox outbox,
+    IRequestLanguage language,
     ILogger<AuthService> logger)
 {
     /// <summary>
@@ -32,6 +33,13 @@ public sealed partial class AuthService(
             logger.LogInformation("Sign-in refused for {UserId} (locked: {Locked}, notAllowed: {NotAllowed})",
                 user.Id, result.IsLockedOut, result.IsNotAllowed);
             return Errors.Unauthorized();
+        }
+
+        // The language the site is shown in at sign-in is the one to write to this user in while they are away.
+        if (language.Current is { } current && user.PreferredLanguage != current)
+        {
+            user.PreferredLanguage = current;
+            await users.UpdateAsync(user);
         }
         return Result.Ok();
     }

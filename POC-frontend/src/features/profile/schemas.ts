@@ -18,6 +18,8 @@ const optional = (max: number) => z.string().trim().max(max, 'validation.maxLeng
 export const detailsSchema = z.object({
   firstName: required(PROFILE_MAX.name),
   lastName: required(PROFILE_MAX.name),
+  firstNameAr: optional(PROFILE_MAX.name),
+  lastNameAr: optional(PROFILE_MAX.name),
   displayName: required(PROFILE_MAX.name),
   jobTitle: optional(PROFILE_MAX.name),
   phoneNumber: optional(PROFILE_MAX.phone).refine((v) => v === '' || /^[+\d][\d\s().-]*$/.test(v), 'validation.phone'),

@@ -240,6 +240,16 @@ paths:
       responses:
         "200": { description: Updated, content: { application/json: { schema: { $ref: "#/components/schemas/User" } } } }
         "400": { $ref: "#/components/responses/Problem" }
+  /api/users/me/language:
+    put:
+      tags: [Users]
+      summary: Remember the language you use the site in; emails sent to you while you are away use it.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [language], properties: { language: { type: string, enum: [en, ar] } } } } }
+      responses:
+        "204": { description: Saved }
+        "400": { $ref: "#/components/responses/Problem" }
   /api/users/me/email:
     post:
       tags: [Users]
@@ -777,10 +787,12 @@ components:
         pendingEmail: { type: [string, "null"] }
         firstName: { type: string }
         lastName: { type: string }
+        firstNameAr: { type: [string, "null"], description: Arabic first name (optional) }
+        lastNameAr: { type: [string, "null"], description: Arabic last name (optional) }
         displayName: { type: string }
         phoneNumber: { type: [string, "null"] }
         jobTitle: { type: [string, "null"] }
-        preferredLanguage: { type: [string, "null"] }
+        preferredLanguage: { type: [string, "null"], enum: [en, ar, null], description: "Language the user last used the site in; emails to them use it" }
         hasPhoto: { type: boolean }
         role: { $ref: "#/components/schemas/SystemRole" }
         isActive: { type: boolean }
@@ -822,9 +834,11 @@ components:
         firstName: { type: string, minLength: 1, maxLength: 100 }
         lastName: { type: string, minLength: 1, maxLength: 100 }
         displayName: { type: string, minLength: 1, maxLength: 100 }
+        firstNameAr: { type: [string, "null"], maxLength: 100 }
+        lastNameAr: { type: [string, "null"], maxLength: 100 }
         phoneNumber: { type: [string, "null"], maxLength: 30 }
         jobTitle: { type: [string, "null"], maxLength: 100 }
-        preferredLanguage: { type: [string, "null"], maxLength: 10 }
+        preferredLanguage: { type: [string, "null"], maxLength: 10, description: "en or ar (a regional tag such as ar-EG is accepted)" }
         notificationPreferences: { type: object, additionalProperties: { type: boolean }, description: keys are non-essential EmailCategory names }
 
     Project:
@@ -1011,6 +1025,13 @@ components:
         actionRoute: { type: string, examples: ["/tasks/42"] }
         createdAt: { type: string, format: date-time }
         readAt: { type: [string, "null"], format: date-time }
+        data:
+          type: [object, "null"]
+          additionalProperties: { type: string }
+          description: |
+            Values for showing the notification in the reader's language (title/message are an English copy; null on
+            notifications created before this existed). Keys by type: taskKey, taskTitle, projectKey, projectName,
+            teamName, actor (+ actor.ar: Arabic name), snippet, from/to (status enum names or ISO dates), dueDate (ISO).
 
     DashboardSummary:
       type: object

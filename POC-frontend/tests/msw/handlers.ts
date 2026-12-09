@@ -70,12 +70,18 @@ export const handlers: HttpHandler[] = [
   http.post(`${BFF}/auth/confirm-email`, () => new HttpResponse(null, { status: 204 })),
 
   // ---- own profile
+  http.put(`${BFF}/users/me/language`, async ({ request }) => {
+    self().preferredLanguage = ((await request.json()) as { language: 'en' | 'ar' }).language;
+    return new HttpResponse(null, { status: 204 });
+  }),
   http.put(`${BFF}/users/me/profile`, async ({ request }) => {
     const body = (await request.json()) as Partial<User>;
     const user = self();
     Object.assign(user, {
       firstName: body.firstName,
       lastName: body.lastName,
+      firstNameAr: body.firstNameAr ?? null,
+      lastNameAr: body.lastNameAr ?? null,
       displayName: body.displayName,
       jobTitle: body.jobTitle ?? null,
       phoneNumber: body.phoneNumber ?? null,

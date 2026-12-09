@@ -29,7 +29,8 @@ public sealed partial class TaskService
             Note = note is { Length: > TaskStatusHistory.NoteMaxLength } ? note[..TaskStatusHistory.NoteMaxLength] : note,
         });
         notifications.Notify([task.AssigneeId, task.ReporterId], access.CallerId, NotificationType.TaskStatusChanged,
-            $"{task.Key} is {to}", $"{task.Key} \"{task.Title}\" moved from {from} to {to}.", NotificationEntities.Task, task.Id);
+            $"{task.Key} is {to}", $"{task.Key} \"{task.Title}\" moved from {from} to {to}.", NotificationEntities.Task, task.Id,
+            new(NotificationData.ForTask(task)) { [NotificationData.From] = from.ToString(), [NotificationData.To] = to.ToString() });
 
         if (await db.TrySaveAsync(ct) is { } saveError) return saveError;
         logger.LogInformation("Task {TaskId} status {From} -> {To} by {ActorId} (override: {Override})", task.Id, from, to, access.CallerId, overridden);
@@ -87,29 +88,31 @@ public sealed partial class TaskService
 
         if (oldAssigneeId is not null)
             notifications.Notify(oldAssigneeId, access.CallerId, NotificationType.TaskUnassigned,
-                $"{task.Key} unassigned", $"You are no longer assigned to {task.Key} \"{task.Title}\".", NotificationEntities.Task, task.Id);
+                $"{task.Key} unassigned", $"You are no longer assigned to {task.Key} \"{task.Title}\".", NotificationEntities.Task, task.Id,
+                NotificationData.ForTask(task));
 
         if (newAssigneeId is null || resolvedKind == AssignmentKind.SelfAssigned) return;
 
         var reassigned = resolvedKind == AssignmentKind.Reassigned;
         notifications.Notify(newAssigneeId, access.CallerId, reassigned ? NotificationType.TaskReassigned : NotificationType.TaskAssigned,
-            $"{task.Key} assigned to you", $"You were assigned {task.Key} \"{task.Title}\" in {project.Name}.", NotificationEntities.Task, task.Id);
+            $"{task.Key} assigned to you", $"You were assigned {task.Key} \"{task.Title}\" in {project.Name}.", NotificationEntities.Task, task.Id,
+            new(NotificationData.ForTask(task)) { [NotificationData.ProjectName] = project.Name });
 
         var assignee = await db.Users.FirstAsync(u => u.Id == newAssigneeId, ct);
         if (assignee.Id == access.CallerId) return;
-        var actor = await db.Users.Where(u => u.Id == access.CallerId).Select(u => u.DisplayName).FirstOrDefaultAsync(ct) ?? "Someone";
+        var actor = await db.Users.FirstOrDefaultAsync(u => u.Id == access.CallerId, ct);
+        // Priority and due date are raw (enum name, ISO date): the email renderer translates and formats them.
         await outbox.EnqueueAsync(
             reassigned ? EmailCategory.TaskReassignment : EmailCategory.TaskAssignment, assignee,
             reassigned ? EmailTemplateKeys.TaskReassignment : EmailTemplateKeys.TaskAssignment,
-            new()
+            new Dictionary<string, string>
             {
-                ["actor"] = actor,
                 ["projectName"] = project.Name,
                 ["taskKey"] = task.Key,
                 ["taskTitle"] = task.Title,
                 ["priority"] = task.Priority.ToString(),
-                ["dueDate"] = task.DueDate?.ToString("yyyy-MM-dd") ?? "not set",
+                ["dueDate"] = NotificationData.IsoDate(task.DueDate),
                 ["link"] = outbox.AppLink($"tasks/{task.Id}"),
-            }, ct);
+            }.WithName("actor", actor, "Someone"), ct);
     }
 }

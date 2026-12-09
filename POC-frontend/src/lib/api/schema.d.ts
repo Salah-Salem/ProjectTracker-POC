@@ -839,6 +839,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/users/me/language": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Remember the language you use the site in; emails sent to you while you are away use it. */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        language: "en" | "ar";
+                    };
+                };
+            };
+            responses: {
+                /** @description Saved */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                400: components["responses"]["Problem"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/users/me/email": {
         parameters: {
             query?: never;
@@ -2961,10 +3003,18 @@ export interface components {
             pendingEmail: string | null;
             firstName: string;
             lastName: string;
+            /** @description Arabic first name (optional) */
+            firstNameAr: string | null;
+            /** @description Arabic last name (optional) */
+            lastNameAr: string | null;
             displayName: string;
             phoneNumber: string | null;
             jobTitle: string | null;
-            preferredLanguage: string | null;
+            /**
+             * @description Language the user last used the site in; emails to them use it
+             * @enum {string|null}
+             */
+            preferredLanguage: "en" | "ar" | null;
             hasPhoto: boolean;
             role: components["schemas"]["SystemRole"];
             isActive: boolean;
@@ -3005,8 +3055,11 @@ export interface components {
             firstName: string;
             lastName: string;
             displayName: string;
+            firstNameAr?: string | null;
+            lastNameAr?: string | null;
             phoneNumber?: string | null;
             jobTitle?: string | null;
+            /** @description en or ar (a regional tag such as ar-EG is accepted) */
             preferredLanguage?: string | null;
             /** @description keys are non-essential EmailCategory names */
             notificationPreferences?: {
@@ -3212,6 +3265,14 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             readAt: string | null;
+            /**
+             * @description Values for showing the notification in the reader's language (title/message are an English copy; null on
+             *     notifications created before this existed). Keys by type: taskKey, taskTitle, projectKey, projectName,
+             *     teamName, actor (+ actor.ar: Arabic name), snippet, from/to (status enum names or ISO dates), dueDate (ISO).
+             */
+            data: {
+                [key: string]: string;
+            } | null;
         };
         DashboardSummary: {
             /** @enum {string} */

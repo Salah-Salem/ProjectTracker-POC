@@ -49,7 +49,7 @@ public sealed class OutboxDispatcher(IServiceScopeFactory scopes, TimeProvider c
             try
             {
                 var data = JsonSerializer.Deserialize<Dictionary<string, string>>(message.Payload) ?? [];
-                await sender.SendAsync(EmailTemplateRenderer.Render(message.TemplateKey, message.Recipient, data), ct);
+                await sender.SendAsync(EmailTemplateRenderer.Render(message.TemplateKey, message.Language, message.Recipient, data), ct);
                 message.Status = EmailStatus.Sent;
                 message.ProcessedAt = clock.GetUtcNow().UtcDateTime;
                 if (SecretPayload.Contains(message.Category)) message.Payload = "{}";

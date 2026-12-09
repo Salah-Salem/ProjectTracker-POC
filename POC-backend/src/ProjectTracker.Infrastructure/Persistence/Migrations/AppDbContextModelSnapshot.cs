@@ -15,7 +15,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261208194233_AddPasswordChangeCodes";
+    public override string LastMigrationId => "20261208235121_AddLocalization";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -182,6 +182,10 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(100)
                     .HasColumnType("TEXT");
 
+                b.Property<string>("FirstNameAr")
+                    .HasMaxLength(100)
+                    .HasColumnType("TEXT");
+
                 b.Property<bool>("IsActive")
                     .HasColumnType("INTEGER");
 
@@ -191,6 +195,10 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("LastName")
                     .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("LastNameAr")
                     .HasMaxLength(100)
                     .HasColumnType("TEXT");
 
@@ -332,6 +340,13 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTime>("CreatedAt")
                     .HasColumnType("TEXT");
 
+                b.Property<string>("Language")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasMaxLength(10)
+                    .HasColumnType("TEXT")
+                    .HasDefaultValue("en");
+
                 b.Property<string>("LastError")
                     .HasMaxLength(2000)
                     .HasColumnType("TEXT");
@@ -397,6 +412,10 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("INTEGER");
 
                 b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Data")
+                    .HasMaxLength(2000)
                     .HasColumnType("TEXT");
 
                 b.Property<string>("Message")
