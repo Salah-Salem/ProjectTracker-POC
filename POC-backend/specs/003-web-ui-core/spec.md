@@ -116,6 +116,39 @@ listed in contracts/ui-routes.md and are not re-specified here beyond the photo 
   dashboard panel and the notification hub). They were made in the service under spec 002; the
   "No backend changes" assumption below applies to the core slice only.
 
+### Session 2026-12-08/09
+
+Amendments recorded from the implemented UI; the service side is in spec 002 (Clarifications
+session 2026-12-08/09, FR-042–FR-045).
+
+- Q: Can a task be planned in the past? → A: No. On the new-task form a start or due date before
+  today (UTC) is refused next to the field. On the edit form only a changed date is checked, so a
+  task whose dates have already passed can still be edited. Filters still accept past dates
+  (FR-050).
+- Q: What does an avatar show without a photo? → A: The first letters of the person's first and
+  last name; if those are missing, the first letters of the first two words of the display name
+  (FR-053).
+- Q: How does a password change work on the profile page? → A: In two steps. The user enters the
+  current password and the new password twice; the app checks the rules, the service checks the
+  current password and emails a 6-digit code. The page then asks for the code, shows how long it
+  stays valid (5 minutes), and offers "Resend code" and "Cancel". After the change the app signs
+  in again with the new password so this device stays signed in; other devices are signed out.
+  Password fields have a show/hide button (FR-051).
+- Q: Can people be mentioned in comments? → A: Yes. Typing `@` in the comment box suggests the
+  project's active members and its manager (not yourself); arrow keys and Enter pick one. The box
+  shows `@Name`; saved comments show each mention as a highlighted chip. The mentioned people get a
+  "you were mentioned" notification (FR-049).
+- Q: Is the chosen language saved to the account? → A: Yes (supersedes "per-browser choice only").
+  Switching language while signed in, signing in, and saving the preferred language on the profile
+  page all tell the service which language the user uses, so emails reach them in that language.
+  Saving a different preferred language on the profile also switches the site to it (FR-052).
+- Q: In which language are notifications shown? → A: In the site's language. The bell and the
+  pop-up messages build each notification's sentence from the values the service sends with it
+  (task key, names — the Arabic name in Arabic when the person has one —, statuses translated,
+  dates formatted). Older notifications without those values are shown in English as sent (FR-052).
+- Q: Can users enter an Arabic name? → A: Yes, an optional Arabic first and last name on the
+  profile page, typed right-to-left; it is used in Arabic emails and notifications (FR-053).
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Sign in and stay signed in (Priority: P1)
@@ -249,6 +282,12 @@ conflict.
    after posting, and Admins and the project's Project Manager can delete any comment.
 9. **Given** a task the user cannot access, **When** its address is opened (for example from an
    email link), **Then** a friendly "not found" page is shown.
+10. **Given** the comment box, **When** the user types `@` and part of a name, **Then** matching
+    project members are suggested; **When** one is picked and the comment saved, **Then** the
+    mention shows as a chip in the thread and that person is notified (FR-049).
+11. **Given** the new-task form, **When** a start or due date before today is entered, **Then** an
+    error is shown next to that field and nothing is sent; **Given** the edit form of a task whose
+    due date has passed, **When** only the title is changed, **Then** it saves (FR-050).
 
 ---
 
@@ -678,20 +717,40 @@ and is marked read; stop the service briefly and confirm no error appears and th
   without reloading, MUST catch up after a lost connection, and MUST keep working over plain
   requests when the real-time connection is unavailable.
 
+**Added 2026-12-08/09 (see Clarifications)**
+
+- **FR-049**: The comment box MUST suggest people to mention when the user types `@` (the
+  project's active members and manager, never the user themselves), be operable by keyboard as a
+  combobox, show `@Name` while editing, save mentions in the service's mention format, and show
+  saved mentions as chips.
+- **FR-050**: The task form MUST refuse a start or due date before today (UTC) when it is set on
+  create or changed on edit, keep an unchanged past date valid, and read "today" when validating.
+- **FR-051**: The profile page MUST change the password in two steps (passwords, then the emailed
+  6-digit code) with the code's remaining time, "Resend code" and "Cancel"; MUST show the service's
+  reason for a wrong current password or code; and MUST sign in again with the new password after
+  success (or send the user to sign-in if that fails). Password fields MUST offer show/hide.
+- **FR-052**: The app MUST send the site's language with every service request and at sign-in,
+  MUST save it to the account when a signed-in user switches language (without delaying or failing
+  the switch), and MUST show notifications in the site's language from their data, falling back to
+  the stored English text.
+- **FR-053**: The profile page MUST let users edit an optional Arabic first and last name
+  (right-to-left inputs); avatars without a photo MUST show first-name + last-name initials.
+
 ### Key Entities
 
 The UI introduces no new stored data; it presents the spec 002 entities.
 
 - **Session**: The signed-in state for one browser — who the user is, their role, and the ability
   to renew access — ending at sign-out or when renewal is refused.
-- **User (as shown)**: Display name, role, photo placeholder; used in headers, assignee pickers,
-  member lists and comment authors.
+- **User (as shown)**: Display name, role, photo or initials (first + last name); used in headers,
+  assignee pickers, member lists, comment authors and mention suggestions.
 - **Project, Task, Comment, Task history entry, Time log, Dashboard figures**: As defined in spec
   002, read from and saved to the service. Task status is one of five (New, ToDo, Active,
   Resolved, Closed) since 2026-12-07.
 - **Team, Team member (as shown)**: Name, description, leader, member count; members with open
   tasks and estimated/logged time on the team. A person is on at most one team per project.
-- **Notification (as shown)**: Title, message, time, read state and the page it links to.
+- **Notification (as shown)**: Title and message in the site's language (built from the
+  notification's data; English as stored for older ones), time, read state and the page it links to.
 
 ## Success Criteria *(mandatory)*
 
@@ -739,10 +798,11 @@ The UI introduces no new stored data; it presents the spec 002 entities.
   credential at sign-in; the web app renews access silently and treats a refused renewal as the
   end of the session. There is no "remember me" option in this slice.
 - **Language and direction**: Arabic (right-to-left) and English (left-to-right). The language is
-  a per-browser choice; it is not yet saved to the user's profile (profile editing is in the
-  second pass). Numbers are shown with Western digits (0–9) in both languages so task keys,
-  durations and counts read the same everywhere. Emails sent by the service stay in English
-  (service templates are out of scope). The template's right-to-left demo page is removed and
+  chosen per browser and, since 2026-12-09, also saved to the signed-in user's account so the
+  service's emails use it (FR-052). Numbers are shown with Western digits (0–9) in both languages
+  so task keys, durations and counts read the same everywhere. Emails are written by the service
+  in English or Arabic (spec 002 FR-044); service error text stays English and is translated by
+  the app. The template's right-to-left demo page is removed and
   replaced by real bilingual support.
 - **Out of scope for this slice** (second pass): user administration (create/invite users, roles,
   deactivate), team management screens (teams are shown only as filter values and task fields),

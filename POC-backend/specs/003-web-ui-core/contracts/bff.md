@@ -84,6 +84,9 @@ the spec 002 contract, unchanged.
   must equal `PT_API_BASE_URL`.
 - **Headers forwarded**: `Accept`, `Content-Type`, and `Authorization: Bearer <pt_at>`. Nothing
   else: no incoming `Cookie`, `Authorization` or `Host`.
+- **Header set**: `Accept-Language` = the site's language (`pt_locale` cookie, else the browser's
+  `Accept-Language`, else `en`) — not the raw browser header — so the service writes emails in the
+  language the user sees (2026-12-09). `POST /bff/auth/login` sends it too, so sign-in remembers it.
 - **Fetch options**: `redirect: 'error'` and `cache: 'no-store'`.
 
 **Token refresh**

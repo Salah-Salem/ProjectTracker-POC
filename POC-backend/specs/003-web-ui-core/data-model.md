@@ -139,10 +139,12 @@ text colour, never the status colour (FR-031, FR-046).
 | Forgot password | email |
 | New project | key `^[A-Za-z][A-Za-z0-9]{1,9}$`, name 1–150, description ≤ 4000, priority (default Medium), startDate, targetEndDate (≥ startDate when both are set), projectManagerId (required; options from `/api/users?role=ProjectManager&isActive=true`, Admin only) |
 | Project status | status (from allowed targets; the current status is pre-selected as "<Status> (current)" and Save is disabled until it changes), override (Admin, only when the target is Closed), version (hidden) |
-| New / edit task | title 1–200, description ≤ 10000, teamId, priority, assigneeId (create only), startDate, dueDate (≥ startDate), estimate as h+m converted to 0–1,000,000 minutes, labels (≤ 10, each 1–30 characters), allowSelfAssignment, version (edit) |
+| New / edit task | title 1–200, description ≤ 10000, teamId, priority, assigneeId (create only), startDate and dueDate (each ≥ UTC today when set on create or changed on edit — `taskSchemaFor(original)`, `validation.datePast`; dueDate ≥ startDate), estimate as h+m converted to 0–1,000,000 minutes, labels (≤ 10, each 1–30 characters), allowSelfAssignment, version (edit) |
 | Task status | status (allowed targets; the current status is pre-selected as "<Status> (current)" and Save is disabled until it changes), note ≤ 500, override (implied for an out-of-table Closed), version |
 | Assignee | assigneeId or null (unassign), version |
-| Comment | content 1–5000 |
+| Comment | content 1–5000. The editor (`MentionTextarea`) shows `@Name`; on submit `toStoredContent` turns each picked, still-intact `@Name` into `@[Name](userId)`; `parseMentions` renders saved mentions as chips (`src/lib/mentions.ts`). Suggestions: the project's active members + manager, minus the caller, best match first, at most 6 |
+| Profile details | firstName, lastName, displayName (1–100), firstNameAr, lastNameAr (optional, ≤ 100, `dir="rtl"`), jobTitle, phoneNumber, preferredLanguage (`en`/`ar`). Each profile section sends the full `PUT /api/users/me/profile` body from the current user (`profileBody`) with only its own part changed |
+| Change password | step 1: currentPassword, newPassword (password rules), confirm (must match) → `POST /api/auth/change-password/code`; step 2: code (6 digits) → `POST /api/auth/change-password`, then BFF sign-in with the new password. Errors: `currentPassword` (wrong current password), `code` (wrong/expired) |
 | Time log | workDate (required, ≤ UTC today), duration h (0–24) + m (0–59) giving 1–1440 minutes, description ≤ 1000 |
 | Team (create / edit) | name 1–100, description ≤ 1000 (character counter), teamLeaderId (optional; options per §3 "Team leader options"), version (edit) |
 | Add team member | userId (required; options from `teamMemberCandidates`) |
@@ -227,6 +229,7 @@ Paged lists request **10 rows per page** (`PROJECT_PAGE_SIZE`, `TASK_PAGE_SIZE`,
 | `formatDate(YYYY-MM-DD)` | Calendar date, never shifted by time zone |
 | `formatInstant(ISO Z)` | Local date and time in the selected language (`en` / `ar-u-nu-latn`) |
 | `utcToday()` | Today's date in UTC, as `YYYY-MM-DD` |
+| `initials(user)` | First letters of firstName + lastName; else the first letters of the display name's first two words (`UserAvatar`) |
 | `parseDuration(h, m)` | Converts to whole minutes, or reports an error |
 
 ## 9. Client UI state (Zustand, research R14)
@@ -258,4 +261,5 @@ sidebar state with the defaults.
 | Catalogues | `messages/en.json` (source of truth) and `messages/ar.json`: same keys, same ICU arguments, no empty values |
 | Never translated | User-entered text, project, team and user names, labels, task keys, email addresses |
 | Translated enums | `enums.role.*`, `enums.projectStatus.*`, `enums.taskStatus.*` (New, ToDo "To do", Active, Resolved, Closed), `enums.priority.*`, `enums.historyKind.*`, `enums.dashboardScope.*` |
-| Notification text | Notification titles and messages come from the service in English and are shown as sent (`lang="en"`, `dir="ltr"`) |
+| Notification text | Built in the site's language by `useNotificationText` (src/features/notifications/text.ts) from `notifications.types.{type}.title/message` and the notification's `data` (`key.ar` variants in Arabic, statuses via `enums`, dates formatted). Without `data` (older rows) or for an unknown type, the stored English title/message are shown as sent |
+| Language sent to the service | The BFF sets `Accept-Language` to the site's language (`pt_locale` cookie, else the browser's) on every forwarded request and on sign-in; a signed-in language switch also calls `PUT /api/users/me/language` (best effort) |

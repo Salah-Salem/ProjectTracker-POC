@@ -74,6 +74,36 @@ scoped to its §15 MVP.
   comment on that task is added, edited or deleted, every watcher is told at once (only the task id
   is sent; clients refetch the comments, so each viewer gets their own rights) (FR-041).
 
+### Session 2026-12-08/09
+
+- Q: May a task's start or due date be in the past? → A: Not when it is set or changed: a new or
+  changed start or due date must be today (UTC) or later. A date that is unchanged on edit is kept
+  even if it has passed, so other fields can still be saved. Task-list filters may still query past
+  dates (FR-045).
+- Q: What do compact user references carry? → A: Besides id, display name and email, every user
+  reference inside another resource (assignee, reporter, team leader, member, comment author,
+  time-summary user, assignable user) also carries first name, last name and whether the user has a
+  photo, so clients can show initials or the photo without another request.
+- Q: Is the current password enough to change a password? → A: No (supersedes Story 7 scenario 3's
+  single step). Changing a password takes two steps: the user proves the current password and gets
+  a 6-digit security code by email; they then send the current password, the new password and the
+  code. The code is valid for 5 minutes, works once, is replaced by a newer request, and is
+  discarded after 5 wrong guesses. Only a hash of the code is stored; expired, used or locked codes
+  are purged every minute (FR-043).
+- Q: Can people be mentioned in comments? → A: Yes. Comment text may mention users with the markup
+  `@[Display Name](userId)`. Each mentioned user who can see the task (an active user who is an
+  active member of the project, or its Project Manager) gets a "you were mentioned" notification;
+  someone both mentioned and a normal comment recipient gets only the mention. Editing a comment
+  notifies only people newly mentioned by the edit. Mentions of anyone outside the project are
+  ignored, so a mention never reveals a task (FR-042).
+- Q: Which languages does the service write in? → A: English and Arabic. Users may add an optional
+  Arabic first and last name. The service remembers the language each user last used the site in
+  (set at registration, at sign-in and whenever they switch language), and writes every email in
+  one of the two: the site's current language when the recipient is the one acting (or the request
+  is anonymous, such as forgot-password), otherwise the recipient's remembered language. Arabic
+  emails use the Arabic name when set. Notifications keep an English title and message and also
+  carry the values a client needs to show them in the reader's language (FR-044).
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Admin sets up people and projects (Priority: P1)
@@ -188,6 +218,9 @@ Team Leader cannot assign outside their team, and that Closed cannot be reached 
    to see are returned, a page at a time.
 9. **Given** a reassigned task, **When** the assignee changes, **Then** the new assignee is
    notified in-app and by email, and the previous assignee is notified in-app.
+10. **Given** a new task, or an edit that sets or changes its start or due date, **When** that date
+    is before today (UTC), **Then** the request is refused on that field; **Given** an edit that
+    leaves an already-past date unchanged, **When** it is saved, **Then** it succeeds.
 
 ---
 
@@ -225,6 +258,10 @@ in another project cannot be taken, and that the Member cannot change another pe
 8. **Given** a Member of WEB, **When** they request WEB's tasks, **Then** they see every
    non-archived task in WEB, including other teams' tasks, but can change only those assigned
    to them.
+9. **Given** a comment that mentions users, **When** it is posted, **Then** each mentioned user who
+   can see the task receives one "you were mentioned" notification (instead of the normal comment
+   notification), mentions of users outside the project notify no one, and an edit notifies only
+   users newly mentioned by it.
 
 ---
 
@@ -275,7 +312,7 @@ email was delivered (or recorded as pending with retry after a delivery failure)
 **Acceptance Scenarios**:
 
 1. **Given** a task assignment, reassignment, self-assignment, status change, due-date change,
-   new comment, project/team membership change, or project put On Hold/Resolved/Closed, **When**
+   new comment, mention in a comment, project/team membership change, or project put On Hold/Resolved/Closed, **When**
    it happens, **Then** each affected user (not the actor) receives one in-app notification.
 2. **Given** unread notifications, **When** the user opens the notification list, **Then** they
    see newest first, a page at a time, with an unread count.
@@ -291,6 +328,10 @@ email was delivered (or recorded as pending with retry after a delivery failure)
 7. **Given** a signed-in user with the app open, **When** a notification is stored for them,
    **Then** it is pushed to every open session of theirs as soon as the change is committed,
    without a refresh; a missed push is recovered from the notification list.
+8. **Given** a user who last used the site in Arabic, **When** someone else triggers an email to
+   them, **Then** it is written in Arabic (using their Arabic name when set); **When** they trigger
+   an email themselves while the site is in English, **Then** it is written in English; every
+   notification carries the values needed to show it in either language.
 
 ---
 
@@ -312,13 +353,17 @@ be reused or used after it expires, and that the profile edit changes only the u
    the same whether or not an account exists; an eligible account receives a reset link.
 2. **Given** a reset link, **When** it is used within 60 minutes, **Then** the password is
    changed; using it again or after expiry is refused.
-3. **Given** a signed-in user, **When** they change their password with the correct current
-   password, **Then** it is changed; with a wrong current password it is refused.
+3. **Given** a signed-in user, **When** they request a password change with the correct current
+   password, **Then** a 6-digit security code is emailed to them (a wrong current password is
+   refused); **When** they then send the current password, a valid new password and that code
+   within 5 minutes, **Then** the password is changed. A wrong, used or expired code is refused,
+   5 wrong codes discard it, and a newer request replaces the earlier code (amended 2026-12-09).
 4. **Given** 5 consecutive failed sign-ins, **When** the user tries again within 15 minutes,
    **Then** sign-in is refused even with the correct password.
-5. **Given** a signed-in user, **When** they update their display name, phone, job title, time
-   zone or notification preferences, **Then** the changes are saved; they cannot change their own
-   role or account status.
+5. **Given** a signed-in user, **When** they update their first, last or display name, optional
+   Arabic first and last name, phone, job title, preferred language (English or Arabic) or
+   notification preferences, **Then** the changes are saved; they cannot change their own role or
+   account status.
 6. **Given** a user changing their email address, **When** they submit it, **Then** the new
    address becomes the sign-in email only after it is confirmed via a link sent to it.
 7. **Given** a profile photo upload, **When** the file name does not end in .png, .jpg, .jpeg or
@@ -333,6 +378,9 @@ be reused or used after it expires, and that the profile edit changes only the u
    account gets the Member role, and an activation email arrives whose link opens an activation
    page; **When** they set a valid password there, **Then** the account is activated, they are
    sent to the sign-in page and can sign in; the link works once and expires after 72 hours.
+10. **Given** a signed-in user, **When** they switch the site's language (or sign in with the site
+    in a language), **Then** that language is remembered on their account and used for emails sent
+    to them while they are away; an unsupported language is refused.
 
 ---
 
@@ -422,12 +470,14 @@ tasks, deadlines and time; confirm filters narrow every card and chart consisten
 - **FR-006**: System MUST lock sign-in for 15 minutes after 5 consecutive failures and limit the
   rate of sign-in and password-reset requests.
 - **FR-007**: System MUST provide forgot-password via a single-use reset link valid for 60
-  minutes, change-password, and email confirmation for email changes.
+  minutes, change-password (two-step since 2026-12-09, FR-043), and email confirmation for email
+  changes.
 - **FR-008**: Every protected operation MUST be authorized on the server by role, by project/team
   membership, and by record ownership; where a role permission and a resource rule conflict,
   the more restrictive rule applies (README §3.2 matrix is the baseline).
-- **FR-009**: Users MUST be able to edit their own profile fields (first/last/display name, phone,
-  photo, job title, preferred language, notification preferences). A profile photo MUST have a
+- **FR-009**: Users MUST be able to edit their own profile fields (first/last/display name,
+  optional Arabic first/last name, phone, photo, job title, preferred language — `en` or `ar`,
+  regional tags such as `ar-EG` normalized — and notification preferences). A profile photo MUST have a
   .png, .jpg, .jpeg or .webp file name (any case), content whose signature is that image type,
   be non-empty and be at most 2 MB.
 
@@ -500,17 +550,19 @@ tasks, deadlines and time; confirm filters narrow every card and chart consisten
 - **FR-030**: System MUST create in-app notifications for the events in Story 6 scenario 1 and for
   due-soon/overdue tasks (at most once per task per day), never notifying the actor. New-comment
   recipients are the assignee, the reporter, the Team Leader of the task's team and the Team
-  Leaders of the commenter's teams in the project.
+  Leaders of the commenter's teams in the project; a recipient who is also mentioned gets only the
+  mention notification (FR-042).
 - **FR-031**: Users MUST be able to list notifications (paged, newest first), see an unread
   count, open the related item, and mark one or all as read.
-- **FR-032**: System MUST send emails for task assignment, task reassignment (new assignee) and
-  password reset, without delaying the triggering action, retrying transient failures and
+- **FR-032**: System MUST send emails for task assignment, task reassignment (new assignee),
+  password reset and password-change security codes, without delaying the triggering action, retrying transient failures and
   recording delivery status.
-- **FR-033**: Admins MUST be able to enable/disable non-essential email categories; assignment and
-  password-reset emails are always on. Users MUST be able to set their own notification
+- **FR-033**: Admins MUST be able to enable/disable non-essential email categories; assignment,
+  password-reset and password-change-code emails are always on. Users MUST be able to set their own notification
   preferences for non-essential categories.
-- **FR-034**: Emails, logs and notifications MUST NOT contain passwords or reset tokens (the reset
-  link is sent only in the reset email itself).
+- **FR-034**: Emails, logs and notifications MUST NOT contain passwords, reset tokens or
+  password-change codes (the reset link and the code are sent only in their own email, and are
+  cleared from the outbox once sent).
 
 **Dashboard and audit**
 
@@ -540,10 +592,34 @@ tasks, deadlines and time; confirm filters narrow every card and chart consisten
   is committed, when a comment on that task is added, edited or deleted. The message MUST carry only
   the task id, never comment content.
 
+**Post-MVP amendments (2026-12-08/09)**
+
+- **FR-042**: Comments MUST support mentions written as `@[Display Name](userId)`. Each mentioned
+  user who can see the task (active, and an active project member or the project's Project Manager)
+  MUST receive one `TaskMentioned` notification; mentions of anyone else MUST be ignored; an edit
+  MUST notify only users newly mentioned by it; notification text MUST show mentions as
+  `@Display Name`.
+- **FR-043**: Changing a password MUST take two steps: (1) the current password is checked and a
+  6-digit security code is emailed; (2) the current password, new password and code are sent. The
+  code MUST be valid for 5 minutes, single use, replaced by a newer request, discarded after 5 wrong
+  guesses, stored only as a hash, and purged once expired, used or locked. Both steps are rate
+  limited.
+- **FR-044**: System MUST support English and Arabic for what it writes: users MAY have an Arabic
+  first/last name; the user's language MUST be remembered at registration, sign-in and on an
+  explicit switch (`PUT /api/users/me/language`); each email MUST be written in the current site
+  language when the recipient is acting or the request is anonymous, otherwise in the recipient's
+  remembered language (default English), using the Arabic name in Arabic emails when set; each
+  notification MUST carry, next to its English title and message, a `data` map of the values needed
+  to render it in either language.
+- **FR-045**: A task's start or due date that is set on create, or changed on edit, MUST NOT be
+  before today (UTC); an unchanged past date MUST stay valid; filters MAY use past dates.
+
 ### Key Entities
 
-- **User**: A person with one system role, profile details, active/inactive status,
-  notification preferences.
+- **User**: A person with one system role, profile details (including an optional Arabic name),
+  remembered language, active/inactive status, notification preferences.
+- **Password Change Code**: A hashed, single-use 6-digit code emailed before a password change;
+  expiry, failed-attempt count, used time.
 - **Project**: Unique key, name, dates, status, priority, Project Manager, creator, archived flag.
 - **Project Membership**: Links a user to a project, with who added them and when; active flag.
 - **Team**: Belongs to one project; name, description, optional Team Leader, archived flag.
@@ -555,8 +631,10 @@ tasks, deadlines and time; confirm filters narrow every card and chart consisten
 - **Task Status History**: Old/new status, who, when, optional note.
 - **Comment**: Text on a task with author and timestamps; soft-deletable.
 - **Time Log**: User, task, work date, minutes, note; soft-deletable, audited.
-- **Notification**: Recipient, type, title, message, related item, created time, read time.
-- **Email Message**: Recipient, template, content data, delivery status, retry count, last error.
+- **Notification**: Recipient, type, title, message (English copy), localization data, related
+  item, created time, read time.
+- **Email Message**: Recipient, template, language, content data, delivery status, retry count,
+  last error.
 - **Audit Entry**: Actor, action, record type and id, old/new values, time.
 
 ## Success Criteria *(mandatory)*
@@ -607,4 +685,10 @@ tasks, deadlines and time; confirm filters narrow every card and chart consisten
   (§1.2, §6.3) and SQL Server (§17 recommendation); SQLite is assumed as the explicitly stated
   storage choice.
 - Data retention: notifications older than 180 days may be cleaned up; audit entries and time
-  logs are retained indefinitely for the MVP.
+  logs are retained indefinitely for the MVP; password-change codes are deleted within about a
+  minute of expiring or being used.
+- Languages (since 2026-12-09): English (default) and Arabic. The service sends error messages
+  (Problem Details) in English only; clients translate them. Notifications created before
+  2026-12-09 have no localization data and are shown in English.
+- Multi-factor sign-in is still deferred; the emailed password-change code protects only the
+  password change, not sign-in.

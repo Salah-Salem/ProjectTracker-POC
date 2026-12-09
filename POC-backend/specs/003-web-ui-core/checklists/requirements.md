@@ -54,3 +54,7 @@
   gone; new edge cases; Assumptions "No backend changes" and "Out of scope" amended. Requirements
   stay technology-agnostic (libraries are named only in plan.md and research R18–R22). All items
   still pass.
+- Iteration 4 (2026-12-09): Clarifications session 2026-12-08/09 (task dates not in the past,
+  initials, two-step password change, comment mentions, language saved to the account,
+  notifications in the site's language, Arabic names); User Story 3 scenarios 10–11; FR-049–FR-053;
+  Key Entities and the "Language and direction" assumption updated. All items still pass.

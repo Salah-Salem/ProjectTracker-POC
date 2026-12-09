@@ -509,6 +509,20 @@ under spec 002 and is not listed here.
 
 ---
 
+## Phase 12: Post-MVP changes (2026-12-08/09)
+
+**Purpose**: UI changes recorded from the implemented code (spec.md Clarifications, session
+2026-12-08/09; research R23–R24). Service-side work is spec 002 Phase 14 (T100–T104).
+
+- [X] T135 [US3] Task dates not in the past: `taskSchemaFor(original)` in src/features/tasks/schemas.ts (`validation.datePast`, "today" read at validation time), used by TaskForm with the saved dates on edit; tests/unit/task-schema.test.ts (FR-050)
+- [X] T136 [P] Initials from first + last name with a display-name fallback in src/features/profile/UserAvatar.tsx; `UserSummary` names and `hasPhoto` used in ProjectDetail and TeamDetail; regenerate src/lib/api/schema.d.ts; tests/unit/avatar-initials.test.ts (FR-053)
+- [X] T137 [P] Two-step password change: `PasswordInput` (show/hide) in src/components/ui/Field.tsx used by SignInForm, SetPasswordForm and the profile; `PasswordSection` in src/features/profile/AccountSecurity.tsx (passwords → code step with countdown, resend, cancel; field errors for current password and code; re-sign-in via the BFF); `useRequestPasswordChangeCode`/`useChangePassword` in src/features/profile/hooks.ts; strings in both catalogues; tests/flows/profile.test.tsx and us1-sign-in.test.tsx, MSW handlers (FR-051)
+- [X] T138 [US3] Comment mentions: src/lib/mentions.ts, src/features/tasks/MentionTextarea.tsx, mention chips and mentionable people in src/features/tasks/Comments.tsx, `TaskMentioned` in src/features/notifications/realtime.ts; tests/unit/mentions.test.ts and tests/flows/us3-task-detail.test.tsx (FR-049, research R23)
+- [X] T139 Localization with the service: `siteLanguage` + `Accept-Language` in src/lib/bff/upstream.ts and src/app/bff/auth/login/route.ts; `LanguageSwitcher remember` calling `PUT /api/users/me/language`; Arabic name fields and language switch-on-save in src/features/profile/Profile.tsx and schemas.ts; `useNotificationText` (src/features/notifications/text.ts) used by NotificationBell and realtime toasts; `notifications.types.*` in both catalogues; tests/flows/localization.test.tsx and tests/unit/bff/api-route.test.ts (FR-052, FR-053, research R24)
+- [X] T140 Update spec.md, data-model.md, research.md, quickstart.md, contracts/bff.md, contracts/ui-routes.md and the checklist to match
+
+---
+
 ## Dependencies & Execution Order
 
 ### Phase Dependencies

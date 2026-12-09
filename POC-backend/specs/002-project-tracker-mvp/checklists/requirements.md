@@ -41,3 +41,8 @@
   sessions 2026-12-06 and 2026-12-07: assignment/team-membership rules, one team per project,
   real-time notification push, dashboard scopes, removed tasks-over-time chart, photo rules, five
   task statuses with no status grouping; new FR-039, FR-040). All items still pass.
+- Iteration 4 (2026-12-09): Clarifications session 2026-12-08/09 (task dates not in the past,
+  richer user references, two-step password change, comment mentions, English/Arabic emails and
+  notification data); US3 #10, US4 #9, US6 #1/#8, US7 #3/#5/#10; FR-007, FR-009, FR-030,
+  FR-032–FR-034 amended; new FR-042–FR-045; Key Entities and Assumptions updated. All items still
+  pass.

@@ -259,6 +259,20 @@ Paths are relative to `POC-backend/` and use the current four-project layout (pl
 
 ---
 
+## Phase 14: Post-MVP changes (2026-12-08/09)
+
+Paths are relative to `POC-backend/`. Recorded from the implemented code (spec.md Clarifications,
+session 2026-12-08/09).
+
+- [X] T100 [US3] Task dates not in the past: `TaskService.ValidateFieldsAsync(..., existing)` refuses a start or due date before UTC today when set on create or changed on edit, keeps unchanged past dates (src/ProjectTracker.Application/Features/Tasks/TaskService.cs); test `Update_RefusesChangingDatesToThePast_ButKeepsUnchangedPastDates` (Tasks/US3_TaskTests.cs) (FR-045, research R23)
+- [X] T101 [P] `UserSummary` gains `firstName`, `lastName`, `hasPhoto` (Features/Users/DTOs/UserDtos.cs) and every projection that builds one (TeamService, TimeLogService time summary, UserService assignable list); contract `UserSummary` updated (research R24)
+- [X] T102 [US7] Two-step password change: entity `PasswordChangeCode` (src/ProjectTracker.Domain/Entities/PasswordChangeCode.cs), configuration and migration `AddPasswordChangeCodes`, `IAppDbContext.PasswordChangeCodes`; `AuthService.RequestPasswordChangeCodeAsync` / `ChangePasswordAsync` (Features/Authentication/AuthService.Password.cs) with `PasswordChangeCodeRequest`/`PasswordChangeCodeResponse`/`ChangePasswordRequest.Code`; endpoints `POST /api/auth/change-password/code` (202) and `POST /api/auth/change-password`, both rate limited (src/ProjectTracker.Api/Endpoints/Auth/AuthEndpoints.Password.cs); essential `EmailCategory.PasswordChangeCode` with secret payload and `password-change-code` template; `PasswordChangeCodeCleanupJob`; user delete removes codes; tests `ChangePassword_RequiresCorrectCurrentPassword_AndEmailedCode`, `ChangePasswordCode_ExpiresAfter5Minutes_AndCleanupJobDeletesIt`, `ChangePasswordCode_IsSingleUse_ReplacedByNewRequest_AndLockedAfter5WrongGuesses` (Authentication/US7_AccountTests.cs) (FR-043, research R25)
+- [X] T103 [US4] [US6] Comment mentions: `CommentMentions` (Features/Tasks/CommentMentions.cs), `CommentService` notifies visible mentioned users with `NotificationType.TaskMentioned`, drops them from `TaskCommented`, and on edit notifies only newly mentioned users; test `Mentions_NotifyMentionedProjectMembersOnce_AndIgnoreOutsiders` (Notifications/US6_NotificationTests.cs) (FR-042, research R26)
+- [X] T104 [US6] [US7] Localization: `AppLanguages` (Domain/Common), `AppUser.FirstNameAr/LastNameAr/ArabicName`, `Notification.Data`, `EmailOutboxMessage.Language`, migration `AddLocalization`; `IRequestLanguage` + `HttpRequestLanguage`; language remembered at registration, sign-in and `PUT /api/users/me/language` (`ProfileService.SetLanguageAsync`); profile accepts Arabic names and validates `preferredLanguage`; `EmailOutbox` language choice and `LocalizedValues`; templates moved to `Email/Templates/en|ar/` inside `_layout.html` with `EmailTexts`; `INotificationPublisher` `data` argument and `NotificationData` keys used by every notifying service; tests in Notifications/LocalizationTests.cs (`Profile_SavesArabicNames_AndSiteLanguage`, `SigningIn_RemembersTheSiteLanguage`, `AssignmentEmail_IsWrittenInTheAssigneesLanguage_WithTheirArabicName`, `ForgotPassword_UsesTheLanguageTheSiteIsShownIn`, `Notifications_CarryTheValuesNeededToTranslateThem`) (FR-044, research R27)
+- [X] T105 Update spec.md, data-model.md, research.md (R23–R27), plan.md and quickstart.md to match; contracts/project-tracker-api.yaml was updated with each change above
+
+---
+
 ## Dependencies & Execution Order
 
 ```text

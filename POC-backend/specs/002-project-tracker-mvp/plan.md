@@ -10,7 +10,8 @@ An API-only project tracker (README §15 MVP): Admin-managed users with four rol
 Project Managers, teams with Team Leaders, tasks with a fixed status workflow, history,
 self-assignment, comments, time logging, in-app notifications (also pushed in real time over
 SignalR since 2026-12-06), transactional email through an outbox, an audit trail, and
-role-scoped dashboard data. Built as a single ASP.NET Core 11
+role-scoped dashboard data. Since 2026-12-09 it also has a two-step (emailed code) password
+change, comment mentions, and English/Arabic emails and notification data (research R25–R27). Built as a single ASP.NET Core 11
 Minimal API project with ASP.NET Core Identity (bearer tokens), EF Core 11 + SQLite with
 migrations, hosted background services for email and reminders, and one xUnit test project
 with unit tests for authorization/workflow rules and `WebApplicationFactory` integration tests
@@ -46,8 +47,9 @@ tasks (SC-004, SC-005); setup flow ≤ 10 requests each < 1 s (SC-001)
 Details for all errors; no secrets/tokens in logs (FR-034); email never sent inside a
 transaction (R9); no required external services (constitution)
 
-**Scale/Scope**: 14 tables + Identity tables, ~70 endpoints, 1 SignalR hub (`/hubs/notifications`),
-8 user stories, 2 background jobs
+**Scale/Scope**: 15 tables + Identity tables, ~72 endpoints, 1 SignalR hub (`/hubs/notifications`),
+8 user stories, 3 background jobs (outbox dispatcher, due-date reminders, password-change code
+cleanup), 2 languages (en, ar)
 
 ## Constitution Check
 
@@ -98,10 +100,11 @@ src/
 ├── ProjectTracker.Domain/             # no dependency on other layers, ASP.NET Core or EF Core
 │   ├── Entities/                      # AppUser, Project, ProjectMember, Team, TeamMember, WorkTask,
 │   │                                  # TaskStatusHistory, TaskAssignmentHistory, TaskComment, TimeLog,
-│   │                                  # Notification, DueReminder, EmailOutboxMessage, EmailSettings, AuditLog
+│   │                                  # Notification, DueReminder, EmailOutboxMessage, EmailSettings, AuditLog,
+│   │                                  # PasswordChangeCode (R25)
 │   ├── Enums/Enums.cs
 │   ├── Specifications/                # TaskWorkflow, ProjectWorkflow, TimeLogRules (StatusGroups removed 2026-12-07, R21)
-│   ├── Common/                        # Result, Error, Errors, ITimestamped
+│   ├── Common/                        # Result, Error, Errors, ITimestamped, AppLanguages (R27)
 │   └── ValueObjects/, Events/, Exceptions/   # reserved
 ├── ProjectTracker.Application/        # depends on Domain only (EF Core query APIs, no provider)
 │   ├── Features/<Feature>/            # Authentication, Users, Projects, Teams, Tasks (+ comments),
@@ -109,7 +112,8 @@ src/
 │   │   ├── DTOs/
 │   │   └── Commands/, Queries/, Validators/   # reserved
 │   ├── Abstractions/                  # IAppDbContext, ICurrentUser, IEmailOutbox, IEmailSender,
-│   │                                  # INotificationPublisher, IPhotoStorage + PhotoRules (R20), ISignInService
+│   │                                  # INotificationPublisher (+ NotificationData), IPhotoStorage + PhotoRules (R20),
+│   │                                  # ISignInService, IRequestLanguage (R27)
 │   ├── Common/                        # Access/AccessService (all resource rules, R6), Paging, UserCacheKeys
 │   ├── Behaviors/                     # reserved
 │   └── DependencyInjection.cs         # AddApplication()
@@ -118,13 +122,13 @@ src/
 │   ├── Persistence/Configurations/, Migrations/, Seed/ (AdminSeeder, DatabaseInitializer)
 │   ├── Persistence/Repositories/      # reserved
 │   ├── Identity/                      # IdentitySetup, TimedTokenProvider, SignInService
-│   ├── Email/Templates/               # *.html (embedded) + EmailTemplateRenderer
+│   ├── Email/Templates/               # en/*.html, ar/*.html, _layout.html (embedded) + EmailTemplateRenderer, EmailTexts (R27)
 │   ├── Email/Services/                # EmailOutbox, FileEmailSender, SmtpEmailSender
 │   ├── Notifications/                 # NotificationPublisher
 │   ├── Realtime/                      # NotificationHub (+ WatchTask/UnwatchTask), RealtimeInterceptor, HubCookieAuthentication (R18, R19)
-│   ├── BackgroundJobs/                # OutboxDispatcher, DueDateReminderJob
+│   ├── BackgroundJobs/                # OutboxDispatcher, DueDateReminderJob, PasswordChangeCodeCleanupJob (R25)
 │   ├── FileStorage/                   # PhotoStorage
-│   ├── Services/                      # HttpCurrentUser
+│   ├── Services/                      # HttpCurrentUser, HttpRequestLanguage
 │   └── DependencyInjection.cs         # AddInfrastructure()
 └── ProjectTracker.Api/                # composition root
     ├── Endpoints/                     # Auth (+ account pages), Users, Projects, Teams, Tasks (+ comments),

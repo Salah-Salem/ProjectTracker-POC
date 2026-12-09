@@ -41,16 +41,20 @@ send it as `Authorization: Bearer <token>`.
 | 7 | US3 | As PM `POST /api/projects/{id}/tasks` with an assignee | 201 key `WEB-1`; assignee has 1 unread notification; assignment `.eml` appears within ~10 s |
 | 8 | US3 | `PATCH /api/tasks/{id}/status` New→Active→Resolved→Closed; then Closed→Active (reopen); then `GET /history` | Each 200; history shows 4 transitions; `resolvedAt` cleared after reopen |
 | 8a | US3 | As PM assign a task to an active user outside the project | 200; user appears in project members with a `ProjectMemberAdded` notification |
+| 8b | US3 | `POST /api/projects/{id}/tasks` with `dueDate` yesterday; then `PUT` an existing task whose due date has passed, changing only the title | 400 on `dueDate`; 200 |
 | 9 | US3 | As TeamLeader assign a task to a user outside their team | 403 |
 | 10 | US4 | Create a task with `allowSelfAssignment=true`; as Member `POST /api/tasks/{id}/self-assign`; repeat as another Member | 200; 409 |
 | 11 | US4 | As a Member of another project `GET /api/tasks/{id}` | 404 |
 | 12 | US5 | As Member `POST /api/tasks/{id}/time-logs` 90 min today; then 0 min; then tomorrow | 201 and task `loggedMinutes` = 90; 400; 400 |
 | 13 | US6 | As assignee `GET /api/notifications/unread-count`, then `PATCH /api/notifications/read-all` | count ≥ 1, then 0 |
+| 13c | US4 | As a member, comment on a task mentioning a project member (`@[Ann Lee](<annId>)`) and an outsider; then edit it to mention another member | Ann gets one `TaskMentioned` notification (not `TaskCommented`); the outsider gets nothing; the edit notifies only the newly mentioned member |
 | 13a | US6 | Connect a SignalR client to `/hubs/notifications` with the assignee's bearer token (anonymous attempt first), then assign them another task | anonymous connection refused; `NotificationReceived` arrives with the stored notification |
 | 13b | US4 | Connect SignalR clients as the PM and a member, call `WatchTask(taskId)` on both (and as an outsider), then post, edit and delete a comment | `true` for the PM and member, `false` for the outsider; each change sends `CommentsChanged(taskId)` to the watchers only |
 | 14 | US7 | `POST /api/auth/forgot-password` for an existing and a made-up email; use the reset link twice | identical 202s; 204 then 400 |
 | 15 | US7 | 5 bad passwords then the correct one | 401 (locked for 15 min) |
 | 15b | US7 | `PUT /api/users/me/photo` with `me.PNG` (real PNG), `me.gif`, `me.webp` containing PNG bytes, an empty file, a 3 MB PNG | 204; then 400 on `file` for each of the others |
+| 15c | US7 | `POST /api/auth/change-password/code` with a wrong, then the right current password; open the `password-change-code` `.eml`; `POST /api/auth/change-password` with a wrong code, then the emailed code; reuse the code | 400 on `currentPassword`; 202 `{ expiresAt }`; 400 on `code`; 204; 400 (single use) |
+| 15d | US7 | With header `Accept-Language: ar`, `PUT /api/users/me/language {"language":"ar"}` and `PUT /api/users/me/profile` with `firstNameAr`/`lastNameAr`; then as PM (site in English) assign that user a task | 204; 200 with the Arabic names; the assignment `.eml` is in Arabic, right-to-left, greeting the Arabic name; the notification has a `data` map |
 | 15a | US7 | Open `/register`, submit name + new email; open the activation `.eml` link (`/activate?...`), set a password | 202; activation page; redirected to `/login?activated=1`; sign-in works, role Member |
 | 16 | US8 | `GET /api/dashboard/summary` as Admin, PM and Member; `GET /api/dashboard/tasks-by-status` | Admin counts all projects; PM only WEB (plus own tasks elsewhere); Member scope `Personal`; task card has `toDo` and no `blocked`; chart labels `New, ToDo, Active, Resolved, Closed` |
 | 17 | — | `GET /health`; `GET /openapi/v1.json` | `Healthy`; document lists every path in the contract |

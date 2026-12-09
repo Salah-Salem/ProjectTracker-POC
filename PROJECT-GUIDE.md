@@ -1,9 +1,12 @@
 # ProjectTracker-POC: Project Guide
 
-This guide explains what every folder and file does, how a request moves through the system, and
-the steps to follow when you add a new feature. Read sections 1 to 4 first: they give you the
-picture you need to understand everything else. Sections 5 and 6 are a file-by-file reference to
-look things up in. Section 7 is the checklist for adding features.
+This guide explains what the product does, what every folder and file does, how a request moves
+through the system, and the steps to follow when you add a new feature. Read sections 1 to 4
+first: they give you the picture you need to understand everything else. Sections 5 and 6 are a
+file-by-file reference to look things up in. Section 7 is the checklist for adding features.
+
+*Last updated 2026-12-09 (two-step password change, comment mentions, English/Arabic emails and
+notifications, Arabic names, task dates not in the past).*
 
 **Contents**
 
@@ -51,6 +54,24 @@ logs, notifications and dashboards. There are two applications in one repository
 
 **Roles:** Admin, Project Manager (PM), Team Leader, Member. Every endpoint also checks the
 caller's rights on the specific resource (project, team, task), not only their system role.
+
+### 1.1 What the product does (feature map)
+
+| Feature | What users can do | Backend (service) | Frontend (feature folder) |
+|---|---|---|---|
+| Accounts | Sign in/out, register + activate, accept invitation, forgot/reset password, lockout after 5 failures | `AuthService*` | `features/auth` |
+| Profile | Names (+ optional Arabic name), job title, phone, language, email opt-outs, photo, email change, **two-step password change** (emailed 6-digit code) | `ProfileService`, `AuthService.Password` | `features/profile` |
+| Users (Admin) | Invite, edit role, deactivate/reactivate, delete unused invitations | `UserService` | `features/users` |
+| Projects | Create (Admin), edit, status workflow, archive, members | `ProjectService`, `MembershipService` | `features/projects` |
+| Teams | Create/edit/archive, leader, members (one team per project per user) | `TeamService` | `features/teams` |
+| Tasks | Create/edit (dates not in the past), assign, 5-status workflow, history, self-assign, archive | `TaskService*` | `features/tasks`, `features/my-work` |
+| Comments | Add/edit/delete (15-min window), **@mentions**, live updates for viewers | `CommentService`, `CommentMentions` | `features/tasks/Comments`, `MentionTextarea` |
+| Time | Log time, edit/delete within 7 days, summaries | `TimeLogService` | `features/time` |
+| Notifications | Bell with unread count, real-time push, shown in the reader's language | `NotificationService`, `NotificationPublisher`, `NotificationHub` | `features/notifications` |
+| Email | Outbox with retries, English or Arabic per recipient | `EmailOutbox`, `OutboxDispatcher` | — |
+| Dashboard | Role-scoped cards and charts with filters | `DashboardService` | `features/dashboard` |
+| Admin | Email category switches, audit log | `EmailSettingsService`, `AuditService` | (API only) |
+| Languages | Whole UI in English or Arabic (RTL); service remembers each user's language for emails | `AppLanguages`, `IRequestLanguage` | `messages/*.json`, `i18n/` |
 
 ---
 
@@ -104,6 +125,8 @@ Example: a user posts a comment on task 42 from the task page.
    (`lib/route-id.ts`) and renders `features/tasks/TaskPage.tsx` → `TaskDetail.tsx` → `Comments.tsx`.
 2. **Form:** `Comments.tsx` uses `react-hook-form` with the zod schema `commentSchema`
    (`features/tasks/schemas.ts`). Validation messages are i18n *keys* such as `validation.required`.
+   The box is a `MentionTextarea`: typing `@` suggests project members, and on submit
+   `toStoredContent` (`lib/mentions.ts`) turns each picked `@Ann Lee` into `@[Ann Lee](<userId>)`.
 3. **Hook:** on submit it calls `useAddComment(taskId)` from `features/tasks/hooks.ts`:
    ```ts
    useMutation({
@@ -121,6 +144,8 @@ Example: a user posts a comment on task 42 from the task page.
    - checks the CSRF guard (`lib/bff/guards.ts`: the client header, plus a same-origin `Origin` on writes);
    - builds a safe upstream URL (`lib/bff/upstream.ts`: blocks path traversal) →
      `http://localhost:5112/api/tasks/42/comments`;
+   - sets `Accept-Language` to the site's language (`siteLanguage()`: `pt_locale` cookie first), so the
+     API knows which language the user reads;
    - calls `withSession` (`lib/bff/session.ts`), which adds `Authorization: Bearer <pt_at cookie>`.
      On a 401 it refreshes the tokens once with `pt_rt` and retries. If that fails, it answers 401
      with `X-Session-Ended: 1` and clears the cookies;
@@ -143,7 +168,11 @@ Example: a user posts a comment on task 42 from the task page.
    - loads the task and asks `AccessService.GetProjectContextAsync` for the caller's rights;
    - not allowed to see it → `Errors.NotFound("Task")` (404, so the API never reveals that it exists);
    - archived → `Errors.Conflict(...)` (409);
-   - creates the `TaskComment`, calls `INotificationPublisher.Notify(...)` for the assignee, reporter and team leaders;
+   - creates the `TaskComment`; reads mentioned user ids with `CommentMentions.UserIds(...)`, keeps only
+     those who can see the task, and notifies them with `TaskMentioned`;
+   - calls `INotificationPublisher.Notify(...)` with `TaskCommented` for the assignee, reporter and team
+     leaders (minus anyone already mentioned), passing a `data` map (task key, actor, snippet…) so the
+     web app can show the notification in Arabic or English;
    - `SaveChangesAsync`, then returns the `CommentResponse` DTO.
 9. **Persistence** (`Infrastructure/Persistence/Context/AppDbContext.cs`): sets
    `CreatedAt`/`UpdatedAt`, stores dates as UTC, and bumps `Version` for concurrency.
@@ -227,6 +256,9 @@ Success: `ToHttp()` = 200, `Result` without a value = 204, or pass a lambda for 
   cascade** (`DeleteBehavior.Restrict`).
 - **Dates:** instants are UTC `DateTime`; calendar dates are `DateOnly`. The frontend also works in UTC.
 - **Enum numbers are pinned:** `WorkTaskStatus` values 3, 4 and 7 were removed and must never be reused.
+  New enum values are **appended** (e.g. `EmailCategory.PasswordChangeCode` is last) so stored numbers never move.
+- **Task dates:** a start or due date set on create, or changed on edit, must be today (UTC) or later;
+  an unchanged past date is kept. Same rule in `TaskService.ValidateFieldsAsync` and `taskSchemaFor()`.
 - **Audit:** sensitive admin actions call `AuditService.Record(...)` in the same save.
 - **Notifications / email:** call `INotificationPublisher.Notify(...)` and
   `IEmailOutbox.EnqueueAsync(...)` *before* `SaveChangesAsync`. They are written in the same
@@ -242,8 +274,29 @@ Success: `ToHttp()` = 200, `Result` without a value = 204, or pass a lambda for 
   through the Next.js rewrite (`Infrastructure/Realtime/HubCookieAuthentication.cs`).
 - Emailed links (activate, invite, reset, change email) use custom time-limited, single-use
   token providers (`Infrastructure/Identity/TimedTokenProvider.cs`).
+- **Changing a password takes two steps:** `POST /api/auth/change-password/code` checks the current
+  password and emails a 6-digit code (stored only as a hash in `PasswordChangeCode`, valid 5 minutes,
+  single use, 5 wrong tries max); `POST /api/auth/change-password` sends current password + new
+  password + code. The change rotates the security stamp (other sessions end); the web app signs in
+  again so this device stays signed in. `PasswordChangeCodeCleanupJob` deletes old codes every minute.
 
-### 4.6 Frontend conventions
+### 4.6 Languages (English and Arabic) end to end
+
+- **UI:** next-intl without URL prefixes. The language comes from the `pt_locale` cookie, else the
+  browser, else English. Arabic switches the whole layout to right-to-left.
+- **Telling the API:** the BFF sends `Accept-Language` = site language on every call and at sign-in.
+  The API reads it through `IRequestLanguage` and saves it on the user (`AppUser.PreferredLanguage`)
+  at registration and sign-in. Switching language while signed in also calls `PUT /api/users/me/language`.
+- **Emails:** `EmailOutbox` picks each email's language: the site's language when the recipient is the
+  one acting (or nobody is signed in, e.g. forgot-password), otherwise the recipient's saved language.
+  Templates are `Infrastructure/Email/Templates/en/*.html` and `ar/*.html` inside `_layout.html`.
+  Data values may have an Arabic variant `key.ar` (e.g. `name.ar` from the user's Arabic name).
+- **Notifications:** stored with an English `Title`/`Message` **and** a `Data` JSON map
+  (`NotificationData` keys). The web app builds the sentence in the current language from
+  `notifications.types.<Type>` in `messages/*.json` (`features/notifications/text.ts`).
+- **Error messages** from the API stay English; the web app maps them to translated messages.
+
+### 4.7 Frontend conventions
 
 - **Imports** are rooted at `src/` (`import ... from 'lib/api/client'`), set by `tsconfig.json` `paths`.
 - **Pages are thin.** `src/app/**/page.tsx` only renders a component from `src/features/<area>/`.
@@ -269,7 +322,7 @@ Success: `ToHttp()` = 200, `Result` without a value = 204, or pass a lambda for 
 - `.config/dotnet-tools.json`: Pins `dotnet-ef` 11.0.0 (for migrations).
 - `README.md`: The full **product requirements and technical spec** (roles, permission matrix, workflows, DB design, MVP scope). This is not a run guide.
 - `docs/project-tracker.md`: The backend run guide: secrets, email settings, behaviour notes (404 vs 403, `version`, UTC), migrations.
-- `specs/002-project-tracker-mvp/`: Spec Kit docs for the API: `spec.md`, `plan.md`, `research.md` (decisions R1–R17 that code comments cite), `data-model.md`, `tasks.md`, `quickstart.md`, and **`contracts/project-tracker-api.yaml`, the OpenAPI contract**. The frontend types are generated from this file, and a test checks that every path in it is served.
+- `specs/002-project-tracker-mvp/`: Spec Kit docs for the API: `spec.md`, `plan.md`, `research.md` (decisions that code comments cite), `data-model.md`, `tasks.md`, `quickstart.md`, and **`contracts/project-tracker-api.yaml`, the OpenAPI contract**. The frontend types are generated from this file, and a test checks that every path in it is served. `research.md` decisions now run R1–R27 (R23–R27: task dates, user summaries, two-step password change, mentions, localization).
 - `specs/003-web-ui-core/`: Spec Kit docs for the web UI, including `contracts/bff.md` (BFF rules) and `contracts/ui-routes.md`.
 - `.specify/`: GitHub Spec Kit tooling (templates, PowerShell scripts, `memory/constitution.md` with the project principles: Clean Architecture, contract-first, test-first, consistent errors). Used by the `/speckit-*` skills in `.claude/skills/`.
 
@@ -278,16 +331,18 @@ Success: `ToHttp()` = 200, `Result` without a value = 204, or pass a lambda for 
 - `ProjectTracker.Domain.csproj`: No project references; only `Identity.Stores` (for `IdentityUser`).
 - `GlobalUsings.cs`: Global usings for the Domain namespaces.
 - `Common/ITimestamped.cs`: Marks entities whose `CreatedAt`/`UpdatedAt` are set automatically.
+- `Common/AppLanguages.cs`: The supported languages (`en`, `ar`), `Normalize("ar-EG") → "ar"`, and `FromAcceptLanguage(header)`.
 - `Common/Result.cs`: `ErrorKind`, `Error`, the `Errors` factory, and `Result<T>`/`Result` (see §4.2).
-- `Entities/AppUser.cs`: The user (extends `IdentityUser`): names, job title, language, photo, `Role`, `IsActive`, `PendingEmail`, email opt-outs (`NotificationPreferences`).
+- `Entities/AppUser.cs`: The user (extends `IdentityUser`): names, optional Arabic names (`FirstNameAr`, `LastNameAr`, computed `ArabicName`), job title, `PreferredLanguage` (`en`/`ar`, used for emails), photo, `Role`, `IsActive`, `PendingEmail`, email opt-outs (`NotificationPreferences`).
+- `Entities/PasswordChangeCode.cs`: The hashed 6-digit code for a password change (`Lifespan` 5 min, `MaxAttempts` 5, `UsedAt`).
 - `Entities/Project.cs`: `Project` (Key, Name, Status, PM, `NextTaskNumber`, `IsArchived`, `Version`) and `ProjectMember` (soft `IsActive`).
 - `Entities/Team.cs`: `Team` (per project, optional `TeamLeaderId`, `Version`) and `TeamMember`.
 - `Entities/WorkTask.cs`: `WorkTask` (key `WEB-1`, status, priority, assignee, reporter, dates, estimate, labels, `AllowSelfAssignment`, `Version`), plus `TaskStatusHistory` and `TaskAssignmentHistory`.
 - `Entities/TaskComment.cs`: A comment (max 5000 chars), soft delete, `EditWindow` = 15 min.
 - `Entities/TimeLog.cs`: Time entry (1–1440 min per entry), soft delete.
 - `Entities/DueReminder.cs`: Key (TaskId, Date); guarantees at most one due reminder per task per day.
-- `Entities/SystemEntities.cs`: `Notification` (in-app), `EmailOutboxMessage` (queued email), `EmailSettings` (single row), `AuditLog`.
-- `Enums/Enums.cs`: All enums: `SystemRole`, `ProjectStatus`, `WorkTaskStatus` (pinned numbers), `Priority`, `NotificationType`, `EmailCategory`, … and which email categories are essential.
+- `Entities/SystemEntities.cs`: `Notification` (in-app; English `Title`/`Message` + `Data` JSON for translation), `EmailOutboxMessage` (queued email with its `Language`), `EmailSettings` (single row), `AuditLog`.
+- `Enums/Enums.cs`: All enums: `SystemRole`, `ProjectStatus`, `WorkTaskStatus` (pinned numbers), `Priority`, `NotificationType` (incl. `TaskMentioned`), `EmailCategory` (incl. `PasswordChangeCode`), … and which email categories are essential.
 - `Specifications/TaskWorkflow.cs`: Allowed task status moves (New→ToDo/Active, ToDo→Active, Active→ToDo/Resolved, Resolved→Closed/Active, Closed→Active); Admin/PM override to Closed; open statuses; sets `ResolvedAt`.
 - `Specifications/ProjectWorkflow.cs`: Allowed project status moves; Active needs a PM; close is blocked while tasks are open (Admin override); reopen is Admin-only.
 - `Specifications/TimeLogRules.cs`: Duration range, no future dates, 7-day correction window (Admin is exempt).
@@ -300,10 +355,11 @@ Success: `ToHttp()` = 200, `Result` without a value = 204, or pass a lambda for 
 
 **Abstractions/** are interfaces that Infrastructure implements:
 - `CurrentUser/ICurrentUser.cs`: The caller (`Id`, `Role`, `IsAdmin`).
+- `CurrentUser/IRequestLanguage.cs`: The site language of the current request (from `Accept-Language`) and the caller id; null in background jobs.
 - `Persistence/IAppDbContext.cs`: All `DbSet`s, `UtcNow`, `SaveChangesAsync`, `TrySaveAsync` (turns concurrency or unique-constraint failures into 409). **Add a `DbSet` here for a new entity.**
 - `Persistence/DbContextExtensions.cs`: `ExpectVersion(entity, version)` for the optimistic-concurrency check.
-- `Notifications/INotificationPublisher.cs`: `Notify(recipients, actorId, type, title, message, entityType, id)`; never notifies the actor.
-- `Email/IEmailOutbox.cs`, `Email/IEmailSender.cs`, `Email/EmailTemplateKeys.cs`: Queue emails by template key; build front-end links with `AppLink(route)`.
+- `Notifications/INotificationPublisher.cs`: `Notify(recipients, actorId, type, title, message, entityType, id, data)`; never notifies the actor. `NotificationData` holds the `data` keys (`taskKey`, `actor`, `from`/`to`, …) and helpers `ForTask`/`ForProject`.
+- `Email/IEmailOutbox.cs`, `Email/IEmailSender.cs`, `Email/EmailTemplateKeys.cs`: Queue emails by template key; build front-end links with `AppLink(route)`. `LocalizedValues.WithName(...)` adds a name and its Arabic variant (`key.ar`).
 - `FileStorage/IPhotoStorage.cs`, `FileStorage/PhotoRules.cs`: Profile photo storage and rules (png/jpg/jpeg/webp, 2 MB).
 - `Identity/ISignInService.cs`, `Identity/TokenProviders.cs`: Password sign-in and refresh; lifetimes of emailed links (reset 60 min, invitation 72 h, email change 24 h).
 
@@ -315,11 +371,11 @@ Success: `ToHttp()` = 200, `Result` without a value = 204, or pass a lambda for 
 - `UserCacheKeys.cs`: Cache key for the 30-second "is active / role" lookup.
 
 **Features/** has one folder per area. Each has a service (sometimes split into partials) and `DTOs/`:
-- `Authentication/AuthService*.cs`: Login (same generic 401 for every failure), refresh, logout (rotates the security stamp), register + activate, accept invitation, forgot/reset/change password, confirm email. `DTOs/AuthDtos.cs` holds the requests; register rejects unknown fields such as `role`.
+- `Authentication/AuthService*.cs`: Login (same generic 401 for every failure; remembers the site language), refresh, logout (rotates the security stamp), register + activate, accept invitation, forgot/reset password, **two-step change password** (`RequestPasswordChangeCodeAsync` then `ChangePasswordAsync`, in `AuthService.Password.cs`), confirm email. `DTOs/AuthDtos.cs` holds the requests; register rejects unknown fields such as `role`.
 - `Users/UserService.cs`: Admin user management (invite, edit, activate/deactivate, resend invite; protects the last Admin), list assignable users, view a user (visible only if you share a project).
 - `Users/UserService.Delete.cs`: Hard delete only for never-activated, unreferenced users.
-- `Users/ProfileService.cs`: Your own profile, email preferences, email change, photo.
-- `Users/DTOs/*`: `UserResponse`, `UserSummary`, admin and profile requests.
+- `Users/ProfileService.cs`: Your own profile (incl. Arabic names and language), `SetLanguageAsync` (remember the site language), email preferences, email change, photo.
+- `Users/DTOs/*`: `UserResponse`, `UserSummary` (id, display name, email, first/last name, `hasPhoto`; used inside every other resource), admin and profile requests (`UpdateProfileRequest`, `LanguageRequest`, `ChangeEmailRequest`).
 - `Projects/ProjectService.cs` (+ `.Stats.cs`): Create (Admin), list visible, get with stats, update (`version`), change status (workflow), archive.
 - `Projects/MembershipService.cs` (+ `.Tasks.cs`): Add, remove and leave project membership; removing someone with open tasks returns 409 listing them unless `openTasks=unassign`.
 - `Projects/DTOs/ProjectDtos.cs`: Project requests and responses.
@@ -329,7 +385,8 @@ Success: `ToHttp()` = 200, `Result` without a value = 204, or pass a lambda for 
 - `Tasks/TaskService.Workflow.cs`: Change status (with history and notifications), assign/reassign (with email).
 - `Tasks/TaskService.SelfAssign.cs`: "Take task" with a single conditional UPDATE so only one concurrent caller wins; list available tasks.
 - `Tasks/TaskService.Time.cs`: Logged-minutes totals per task.
-- `Tasks/CommentService.cs`: List, create (notifies), edit (author within 15 min), delete (soft; author within 15 min, or Admin/PM moderation, which is audited).
+- `Tasks/CommentService.cs`: List, create (notifies watchers and mentioned people), edit (author within 15 min; notifies only newly mentioned people), delete (soft; author within 15 min, or Admin/PM moderation, which is audited).
+- `Tasks/CommentMentions.cs`: Reads `@[Name](userId)` mentions from comment text (`UserIds`) and turns them into `@Name` for notification text (`ToPlainText`).
 - `Tasks/DTOs/TaskDtos.cs`, `Tasks/DTOs/CommentDtos.cs`: Task and comment requests and responses (`CommentResponse.CanEdit`).
 - `TimeTracking/TimeLogService.cs`: Log, list, edit and delete time (owner within 7 days, or Admin); project time summary.
 - `TimeTracking/DTOs/TimeLogDtos.cs`: Time log requests and responses.
@@ -351,8 +408,8 @@ Success: `ToHttp()` = 200, `Result` without a value = 204, or pass a lambda for 
 - `Context/AppDbContext.cs`: The EF context (an Identity context too). Applies all configurations, UTC converters, `Version` concurrency tokens, no cascade deletes, automatic timestamps. **Add a `DbSet` for a new entity here.**
 - `Context/DesignTimeDbContextFactory.cs`: Lets `dotnet ef` build the context without starting the app.
 - `Context/UtcDateTimeConverter.cs`: Stores and reads `DateTime` as UTC.
-- `Configurations/*.cs`: Fluent EF mapping per area (keys, indexes, lengths, FKs, JSON columns): `SystemConfigurations`, `ProjectConfigurations`, `TeamConfigurations`, `TaskConfigurations`, `CommentConfigurations`, `TimeLogConfiguration`, `DueReminderConfiguration`. **Add one for each new entity.**
-- `Migrations/`: 11 EF migrations plus the model snapshot. Generated; do not edit by hand.
+- `Configurations/*.cs`: Fluent EF mapping per area (keys, indexes, lengths, FKs, JSON columns): `SystemConfigurations`, `ProjectConfigurations`, `TeamConfigurations`, `TaskConfigurations`, `CommentConfigurations`, `TimeLogConfiguration`, `DueReminderConfiguration`, `PasswordChangeCodeConfiguration`. **Add one for each new entity.**
+- `Migrations/`: 12 EF migrations (latest: `AddPasswordChangeCodes`, `AddLocalization`) plus the model snapshot. Generated; do not edit by hand.
 - `Seed/DatabaseInitializer.cs`: Runs at startup: migrate, enable WAL, seed.
 - `Seed/AdminSeeder.cs`: Creates the 4 roles and the first Admin from `Seed:*` secrets.
 
@@ -368,17 +425,21 @@ Success: `ToHttp()` = 200, `Result` without a value = 204, or pass a lambda for 
 
 **Email/**
 - `EmailOptions.cs`: `Email:*` settings (File or SMTP mode, base URL for links).
-- `Services/EmailOutbox.cs`: Writes outbox rows, respecting global and user opt-outs.
+- `Services/EmailOutbox.cs`: Writes outbox rows, respecting global and user opt-outs, and picks each email's language (see §4.6).
 - `Services/EmailSenders.cs`: `FileEmailSender` (`.eml` files) and `SmtpEmailSender` (MailKit).
-- `Templates/EmailTemplateRenderer.cs`: Renders `{key}.html` with `{{placeholders}}` (HTML-encoded). The subject comes from the first-line comment.
-- `Templates/*.html`: activation, invitation, password-reset, email-change, task-assignment, task-reassignment, due-date-reminder, project-membership.
+- `Templates/EmailTemplateRenderer.cs`: Renders `{language}/{key}.html` inside `_layout.html` with `{{placeholders}}` (HTML-encoded; `key.ar` values win in Arabic). Subject, preheader and button label come from HTML comments at the top.
+- `Templates/EmailTexts.cs`: Translations of values used in emails (priority, role, due state) and date formatting.
+- `Templates/_layout.html`: The shared branded frame (right-to-left for Arabic).
+- `Templates/en/*.html`, `Templates/ar/*.html`: activation, invitation, password-reset, password-change-code, email-change, task-assignment, task-reassignment, due-date-reminder, project-membership. **Every template exists in both languages.**
 
 **Other**
 - `BackgroundJobs/OutboxDispatcher.cs`: Every 10 s sends queued emails, retrying with backoff up to 5 times.
 - `BackgroundJobs/DueDateReminderJob.cs`: Hourly; sends due-soon and overdue notifications and emails, once per task per day.
-- `Notifications/NotificationPublisher.cs`: Adds `Notification` rows (deduplicated, never to the actor).
+- `BackgroundJobs/PasswordChangeCodeCleanupJob.cs`: Every minute; deletes expired, used or locked password-change codes.
+- `Notifications/NotificationPublisher.cs`: Adds `Notification` rows (deduplicated, never to the actor) and serializes `data` (shortening long values to fit 2000 chars).
 - `FileStorage/PhotoStorage.cs`: Saves profile photos and checks that the file's real content type matches its extension.
 - `Services/HttpCurrentUser.cs`: `ICurrentUser` read from the HTTP request's claims.
+- `Services/HttpRequestLanguage.cs`: `IRequestLanguage` read from the request's `Accept-Language` header.
 
 ### 5.5 `src/ProjectTracker.Api`: HTTP layer
 
@@ -392,8 +453,8 @@ Success: `ToHttp()` = 200, `Result` without a value = 204, or pass a lambda for 
 - `Extensions/ServiceCollectionExtensions.cs`: `AddApi()`: authentication required by default, `AdminOnly` policy, rate limiter for auth endpoints, string enums in JSON, validation, Problem Details, OpenAPI, CORS.
 - `Extensions/EndpointRouteBuilderExtensions.cs`: `MapTrackerEndpoints()` maps every feature and the hub. **Register new endpoint groups here.**
 - `Extensions/ProblemMapping.cs`: `Result` → HTTP (see §4.2).
-- `Endpoints/Auth/*`: `/api/auth/*`: login, refresh, logout, me, register, activate, accept invitation, forgot/reset/change password, confirm email. `PageEndpoints.cs` serves the fallback HTML pages.
-- `Endpoints/Users/*`: `/api/users` (admin management, assignable, get) and `/api/users/me/*` (profile, email, photo).
+- `Endpoints/Auth/*`: `/api/auth/*`: login, refresh, logout, me, register, activate, accept invitation, forgot/reset password, `change-password/code` + `change-password` (`AuthEndpoints.Password.cs`), confirm email. `PageEndpoints.cs` serves the fallback HTML pages.
+- `Endpoints/Users/*`: `/api/users` (admin management, assignable, get) and `/api/users/me/*` in `UserEndpoints.Profile.cs` (profile, language, email, photo). The profile is split by behaviour, not by screen section: all plain fields share `PUT /me/profile`; email change, password change and photo have their own endpoints because they have different security rules, side effects or content types.
 - `Endpoints/Projects/*`: `/api/projects` CRUD, status, archive, members.
 - `Endpoints/Teams/TeamEndpoints.cs`: Project teams and `/api/teams/{id}` (members, archive).
 - `Endpoints/Tasks/TaskEndpoints.cs`: Project tasks and `/api/tasks/*` (mine, get, update, status, assignee, archive, history).
@@ -411,7 +472,7 @@ Success: `ToHttp()` = 200, `Result` without a value = 204, or pass a lambda for 
 - `ProjectTracker.UnitTests/Application/AccessServiceTests.cs`: Permission rules.
 - `ProjectTracker.IntegrationTests/Common/TrackerFactory.cs`: Hosts the real API in memory with a temp SQLite DB, a controllable clock (`factory.Clock.Advance(...)`), captured emails and background jobs off.
 - `ProjectTracker.IntegrationTests/Common/TestUsers.cs`, `TrackerApi.cs`: Helpers to create users, log in, create projects, read the DB, and assert status codes (`.ShouldBe(...)`).
-- `ProjectTracker.IntegrationTests/<Area>/US*_*.cs`: One file per user story (US1 admin setup … US8 dashboard), plus `SecurityTests`, `RegistrationTests`, `UserDeleteTests`, realtime tests and infrastructure tests (health, OpenAPI contract coverage).
+- `ProjectTracker.IntegrationTests/<Area>/US*_*.cs`: One file per user story (US1 admin setup … US8 dashboard), plus `SecurityTests`, `RegistrationTests`, `UserDeleteTests`, realtime tests, `Notifications/LocalizationTests` (Arabic names, remembered language, Arabic emails, notification data) and infrastructure tests (health, OpenAPI contract coverage).
 - `ProjectTracker.IntegrationTests/Infrastructure/PerformanceTests.cs`: Large data volume tests (`Category=Performance`).
 - `ProjectTracker.ArchitectureTests/LayerDependencyTests.cs`: Layer and naming rules (see §4.1).
 
@@ -491,7 +552,7 @@ Root:
 
 `bff/`: server-side route handlers (Backend-for-Frontend).
 - `bff/api/[...path]/route.ts`: The catch-all proxy `/bff/api/*` → API `/api/*` (see §3.2). **You normally never touch this when adding features.**
-- `bff/auth/login/route.ts`: Logs in and stores the tokens in HttpOnly cookies.
+- `bff/auth/login/route.ts`: Logs in (sending the site language) and stores the tokens in HttpOnly cookies.
 - `bff/auth/logout/route.ts`: Logs out and clears the cookies.
 - `bff/auth/session/route.ts`: Makes sure the access cookie is fresh (called before each SignalR connect).
 
@@ -502,7 +563,8 @@ Root:
 - `api/types.ts`: Friendly type aliases (`Task`, `Project`, `Comment`, …) and constants (`ROLES`, `PRIORITIES`).
 - `api/query-keys.ts`: `qk`: every React Query cache key in one place.
 - `api/invalidate.ts`: `invalidate.*`: which caches each kind of change refreshes.
-- `bff/cookies.ts`, `bff/guards.ts`, `bff/session.ts`, `bff/upstream.ts`: Server-only BFF helpers (cookies, CSRF guard, refresh-and-retry, safe upstream calls).
+- `bff/cookies.ts`, `bff/guards.ts`, `bff/session.ts`, `bff/upstream.ts`: Server-only BFF helpers (cookies, CSRF guard, refresh-and-retry, safe upstream calls; `siteLanguage()` sets `Accept-Language`).
+- `mentions.ts`: Comment mention helpers: `parseMentions` (render chips), `toEditorText` / `toStoredContent` (`@Name` ↔ `@[Name](id)`), `mentionQueryAt`, `matchPeople`.
 - `permissions.ts`: UI permission helpers mirroring the backend (`canCreateTask`, `canEditComment`, `managesProject`, …).
 - `workflow.ts`: Task and project status transitions (mirrors the Domain rules).
 - `forms.ts`: `applyApiError()` maps server validation and conflict errors onto form fields; `errorMessageKey()`.
@@ -523,8 +585,8 @@ Root:
 
 ### 6.7 `src/components/`: shared UI
 
-- `ui/`: The design system, all exported from `ui/index.ts`: `Button`, `Card`, `Badge`/`StatusBadge`/`PriorityBadge`, `Dialog`/`ConfirmDialog`, `Field`/`Input`/`Select`/`Textarea`/`FormError`, `DataTable` and `Pagination` (PrimeReact, server-side paging and sorting), `QueryState` (loading, empty, error, 403 and 404 in one component), `States` (`EmptyState`, `ErrorState`, …), `Skeleton`, `Tabs`, `Toast`/`useToast`, `ConflictBanner` (409), `DateFilter`, `StatusDistribution`, `useMessage`.
-- `shell/`: Layout: `AppShell`, `PublicShell`, `Sidebar`, `MobileNav`, `Topbar`, `NavLinks`, **`nav-items.ts` (sidebar menu entries and which roles see them)**, `LanguageSwitcher`, `ThemeToggle`, `Logo`, `UserMenu`.
+- `ui/`: The design system, all exported from `ui/index.ts`: `Button`, `Card`, `Badge`/`StatusBadge`/`PriorityBadge`, `Dialog`/`ConfirmDialog`, `Field`/`Input`/`PasswordInput` (show/hide)/`Select`/`Textarea`/`FormError`, `DataTable` and `Pagination` (PrimeReact, server-side paging and sorting), `QueryState` (loading, empty, error, 403 and 404 in one component), `States` (`EmptyState`, `ErrorState`, …), `Skeleton`, `Tabs`, `Toast`/`useToast`, `ConflictBanner` (409), `DateFilter`, `StatusDistribution`, `useMessage`.
+- `shell/`: Layout: `AppShell`, `PublicShell`, `Sidebar`, `MobileNav`, `Topbar`, `NavLinks`, **`nav-items.ts` (sidebar menu entries and which roles see them)**, `LanguageSwitcher` (with `remember`, also saves the language on the account), `ThemeToggle`, `Logo`, `UserMenu`.
 - `charts/`: ApexCharts wrappers: `BarChart`, `LineChart`, `ChartCard` (chart and table toggle), `DataTable` (table view), `Apex` (client-only loader), `options.ts`, `palette.ts`, `types.ts`, `useChartTheme.ts`.
 - `errors/ErrorFallback.tsx`: Shared error boundary UI.
 
@@ -537,11 +599,11 @@ Each folder follows the same pattern: **`hooks.ts`** (React Query queries and mu
 - `dashboard/`: `Dashboard` (cards and charts chosen by role scope), `DashboardFilters`, `hooks.ts`, `url-filters.ts`.
 - `projects/`: `ProjectList`, `ProjectForm`, `ProjectDetail` (tabs), `ProjectStatusControl`, `ArchiveProjectButton`, `hooks.ts`, `schemas.ts`.
 - `teams/`: `ProjectTeams` (project tab), `TeamDetail`, `TeamFormDialog`, `hooks.ts`, `schemas.ts`.
-- `tasks/`: `TaskPage` → `TaskDetail` (status, assignee, history, comments), `TaskForm` (create/edit), `ProjectTasks` + `TaskFilters` + `TaskTable`, `TaskStatusControl`, `AssigneeControl`, `Comments`, `HistoryList`, `hooks.ts`, `schemas.ts`, `url-filters.ts`.
+- `tasks/`: `TaskPage` → `TaskDetail` (status, assignee, history, comments), `TaskForm` (create/edit; `taskSchemaFor()` blocks new past dates), `ProjectTasks` + `TaskFilters` + `TaskTable`, `TaskStatusControl`, `AssigneeControl`, `Comments` (mention chips), `MentionTextarea` (`@` suggestions, keyboard combobox), `HistoryList`, `hooks.ts`, `schemas.ts`, `url-filters.ts`.
 - `my-work/`: `MyTasks`, `AvailableTasks`, `TakeTaskButton`, `hooks.ts`.
 - `time/`: `MyTime`, `TaskTimeLogs`, `LogTimeDialog`, `TimeEntryActions`, `hooks.ts`, `schemas.ts`.
-- `notifications/`: `connection.ts` (the single SignalR connection; `subscribe()`, `watchTask()`), `realtime.ts` (`useNotificationStream`: refetch and toast on push), `NotificationBell`, `hooks.ts`.
-- `profile/`: `Profile`, `AccountSecurity` (email and password), `Section`, `UserAvatar`, `hooks.ts`, `schemas.ts`.
+- `notifications/`: `connection.ts` (the single SignalR connection; `subscribe()`, `watchTask()`), `realtime.ts` (`useNotificationStream`: refetch and toast on push), `text.ts` (`useNotificationText`: the notification sentence in the current language from its `data`), `NotificationBell`, `hooks.ts`.
+- `profile/`: `Profile` (photo, details incl. Arabic names and language, email preferences), `AccountSecurity` (email change; two-step password change with code countdown, resend and cancel), `Section`, `UserAvatar` (photo or first+last initials), `hooks.ts`, `schemas.ts`.
 - `users/` (Admin): `UserList`, `UserFormDialog`, `UserRowActions`, `hooks.ts`, `schemas.ts`.
 
 ### 6.9 `tests/`
@@ -598,8 +660,10 @@ Infrastructure → Api → contract → frontend.
     contract and the served endpoints disagree, and the frontend types are generated from this file.
 11. **Live updates (optional):** for live pushes, follow the comments pattern in
     `Infrastructure/Realtime/RealtimeInterceptor.cs` and `NotificationHub.cs`.
-    **Notification or email (optional):** add a `NotificationType`, call `notifications.Notify(...)`. For
-    email, add a template under `Infrastructure/Email/Templates/` plus a key in `EmailTemplateKeys`.
+    **Notification or email (optional):** add a `NotificationType` (append it, never insert), call
+    `notifications.Notify(..., data)` with the values the sentence needs (`NotificationData` keys), and add
+    `notifications.types.<Type>.title/message` to both message files. For email, add the template in
+    **both** `Infrastructure/Email/Templates/en/` and `ar/`, plus a key in `EmailTemplateKeys`.
 12. **Tests:**
     - unit tests for any new Domain rule (`tests/ProjectTracker.UnitTests/Domain`);
     - integration tests (`tests/ProjectTracker.IntegrationTests/Tasks/...`) using `TrackerFactory`,
@@ -675,3 +739,8 @@ Infrastructure → Api → contract → frontend.
 - **Frontend permission checks only hide buttons.** Always enforce the rule in the backend service.
 - **Empty folders** (`Commands/`, `Queries/`, `Validators/`, `Repositories/`, …) are unused placeholders. Do not assume a CQRS or repository pattern exists.
 - **Next.js 16** differs from older versions (`proxy.ts`, async `params`). Check `node_modules/next/dist/docs/` before using unfamiliar APIs.
+- **Two languages everywhere:** a new email needs an `en/` and an `ar/` template; a new notification type needs `data` plus `notifications.types.*` strings, or it falls back to English text.
+- **Profile sections send the full profile:** `PUT /api/users/me/profile` replaces every plain field, so each section sends the whole body built from the current user (`profileBody()` in `features/profile/hooks.ts`).
+- **Password changes need the emailed code:** in Development open the `password-change-code` `.eml` in `App_Data/mail/`. The code lasts 5 minutes.
+- **Mentions are stored inside the comment text** as `@[Name](userId)`; there is no mentions table. Only project members (and the PM) are ever notified.
+- **Specs are kept in step with the code:** the latest changes are recorded in `specs/002-.../tasks.md` Phase 14 and `specs/003-.../tasks.md` Phase 12.

@@ -146,6 +146,20 @@ dotnet test ProjectTracker.slnx   # unchanged service, still green
    uploaded and refused by the service; its reason is shown next to the photo.] Upload a real PNG.
    [The photo updates.]
 
+**Profile, password and mentions (2026-12-08/09)**
+1. `/profile` → Details: enter an Arabic first and last name, set Preferred language to Arabic and
+   save. [Saved; the site switches to Arabic; avatars without a photo show first + last initials.]
+2. Password: enter the current password and a new one twice, then "Send code". [A 6-digit code
+   email (`password-change-code`) arrives; the page asks for the code and shows a 5-minute
+   countdown with Resend and Cancel.] Enter a wrong code, then the right one. [An error on the
+   code; then success, and you stay signed in.]
+3. On a task page type `@` and part of a project member's name in the comment box, pick them with
+   the keyboard and post. [The mention shows as a chip; that member's bell shows "mentioned you".]
+4. As the PM with the site in English, assign a task to the user from step 1. [Their assignment
+   email is in Arabic with their Arabic name; their bell shows the notification in Arabic.]
+5. On the new-task form pick yesterday as the due date. [An error next to Due date.] Edit an old
+   task with a past due date and change only the title. [It saves.]
+
 **Languages (FR-033–FR-038)**
 1. In a fresh browser profile with Arabic as the preferred language, open `/sign-in`. [Arabic,
    right-to-left.] With English preferred: [English, left-to-right.]

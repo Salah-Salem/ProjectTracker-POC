@@ -14,8 +14,9 @@ are case-insensitive (stored normalized upper-case alongside the display value).
 | ProjectStatus | New, Active, OnHold, Resolved, Closed, Archived |
 | Priority | Low, Medium, High, Critical |
 | TaskStatus (C# `WorkTaskStatus`) | New = 0, ToDo = 1, Active = 2, Resolved = 5, Closed = 6 — stored as integers; 3, 4, 7 (retired InReview, Blocked, Reopened) are never reused; the old InProgress (2) is now Active (migration `UnifyTaskStatuses`, research R21) |
-| NotificationType | TaskAssigned, TaskReassigned, TaskUnassigned, TaskSelfAssigned, TaskStatusChanged, TaskDueDateChanged, TaskCommented, ProjectMemberAdded, ProjectMemberRemoved, TeamMemberAdded, TeamMemberRemoved, ProjectStatusChanged, TaskDueSoon, TaskOverdue, ProjectManagerAssigned |
-| EmailCategory | Invitation, PasswordReset, EmailChange, TaskAssignment, TaskReassignment *(essential, always on)*; DueDateReminder, ProjectMembership *(non-essential, toggleable)* |
+| NotificationType | TaskAssigned, TaskReassigned, TaskUnassigned, TaskSelfAssigned, TaskStatusChanged, TaskDueDateChanged, TaskCommented, ProjectMemberAdded, ProjectMemberRemoved, TeamMemberAdded, TeamMemberRemoved, ProjectStatusChanged, TaskDueSoon, TaskOverdue, ProjectManagerAssigned, TaskMentioned *(2026-12-09)* |
+| EmailCategory | Invitation, PasswordReset, EmailChange, TaskAssignment, TaskReassignment, PasswordChangeCode *(essential, always on; PasswordChangeCode appended last so stored numbers do not move)*; DueDateReminder, ProjectMembership *(non-essential, toggleable)* |
+| AppLanguages (constants, not an enum) | `en` (default), `ar`; `Normalize` accepts `ar-EG`, `EN`…; `FromAcceptLanguage` picks the best supported language of an `Accept-Language` header |
 | EmailStatus | Pending, Sent, Failed |
 
 ## Entities
@@ -26,10 +27,11 @@ are case-insensitive (stored normalized upper-case alongside the display value).
 | Id | string (Identity) | PK |
 | Email / UserName | string | Unique (normalized); ≤ 256 |
 | FirstName, LastName | string | Required; 1–100 |
+| FirstNameAr, LastNameAr | string? | Optional Arabic name, ≤ 100 each (2026-12-09). `ArabicName` (not stored) = "FirstNameAr LastNameAr", or null without FirstNameAr; used in Arabic emails and notification data (`actor.ar`) |
 | DisplayName | string | Required; 1–100 |
 | PhoneNumber | string? | ≤ 30 |
 | JobTitle | string? | ≤ 100 |
-| PreferredLanguage | string? | BCP-47 tag, ≤ 10 |
+| PreferredLanguage | string? | `en` or `ar` (normalized from tags such as `ar-EG`), ≤ 10. Set at registration and sign-in from the request's `Accept-Language`, by `PUT /api/users/me/language` and by the profile form; picks the language of emails sent to the user while they are away (FR-044) |
 | PhotoFileName | string? | Server-generated `{userId}.{ext}`; never client name. Upload rules (`PhotoRules`, research R20): client file name ends in .png/.jpg/.jpeg/.webp (any case), content signature is PNG/JPEG/WebP and matches that extension, non-empty, ≤ 2 MB |
 | Role | SystemRole | Exactly one (also stored as Identity role for policies) |
 | IsActive | bool | Inactive users cannot authenticate (FR-005) |
@@ -133,7 +135,7 @@ ProjectMembership email and `project.member_added` audit entry.
 | Priority | Priority | Default Medium |
 | AssigneeId | string? | Active ProjectMember (FR-019) |
 | ReporterId | string | Creator |
-| StartDate, DueDate | DateOnly? | DueDate ≥ StartDate when both set |
+| StartDate, DueDate | DateOnly? | DueDate ≥ StartDate when both set; a value set on create or changed on edit must be ≥ UTC today, an unchanged past value is kept (FR-045) |
 | EstimatedMinutes | int? | 0–1,000,000 |
 | LoggedMinutes | — | Not stored; `SUM(TimeLog.DurationMinutes)` (FR-027) |
 | Labels | string list (JSON) | ≤ 10 labels, each 1–30 chars |
@@ -195,7 +197,7 @@ Indexes: (ProjectId, Status), AssigneeId, DueDate, CreatedAt, Key (unique).
 | Id | int | PK |
 | TaskId | FK | |
 | AuthorId | string | |
-| Content | string | 1–5000 |
+| Content | string | 1–5000; plain text where mentions are `@[Display Name](userId)` (`CommentMentions`, FR-042) |
 | CreatedAt, UpdatedAt | DateTime | Author may edit/delete while `now − CreatedAt ≤ 15 min` (FR-025) |
 | IsDeleted | bool | Soft delete; `DeletedById` records moderator/author |
 
@@ -217,8 +219,9 @@ Indexes: (ProjectId, Status), AssigneeId, DueDate, CreatedAt, Key (unique).
 | Id | long | PK |
 | RecipientId | string | Never the actor (FR-030) |
 | Type | NotificationType | |
-| Title | string | ≤ 200 |
-| Message | string | ≤ 1000; never contains tokens (FR-034) |
+| Title | string | ≤ 200; English copy |
+| Message | string | ≤ 1000; English copy; never contains tokens (FR-034) |
+| Data | string? (JSON object of strings) | ≤ 2000 (2026-12-09). Values for rendering in the reader's language (`NotificationData` keys): `taskKey`, `taskTitle`, `projectKey`, `projectName`, `teamName`, `actor` (+ `actor.ar`), `snippet`, `from`/`to` (status enum names or ISO dates), `dueDate` (ISO). Longest values are shortened to fit; null on older rows |
 | RelatedEntityType | string | `Project` or `Task` |
 | RelatedEntityId | int | |
 | CreatedAt | DateTime | Index (RecipientId, ReadAt, CreatedAt) |
@@ -243,13 +246,27 @@ logged. No schema change. The same interceptor sends `CommentsChanged(taskId)` t
 | Id | long | PK |
 | Category | EmailCategory | |
 | Recipient | string | |
-| TemplateKey | string | |
-| Payload | string (JSON) | Template data; reset/invite links only for those categories |
+| TemplateKey | string | Template `Email/Templates/{language}/{key}.html` (`en/` or `ar/`; subject, preheader and button label in HTML comments), wrapped in the shared `_layout.html` (right-to-left for Arabic) |
+| Language | string | `en` / `ar`, ≤ 10, default `en` (2026-12-09). Recipient acting or anonymous request → site language; otherwise recipient's PreferredLanguage (FR-044) |
+| Payload | string (JSON) | Template data; values may have an Arabic variant `key.ar`. Secret links/codes only for Invitation, PasswordReset, EmailChange and PasswordChangeCode, and cleared once sent |
 | Status | EmailStatus | Pending → Sent / Failed |
 | RetryCount | int | Max 5; backoff 10 s × 2^n |
 | NextAttemptAt | DateTime | |
 | LastError | string? | ≤ 2000, no secrets |
 | CreatedAt, ProcessedAt | DateTime / DateTime? | |
+
+### PasswordChangeCode (2026-12-09)
+| Field | Type | Rules |
+|-------|------|-------|
+| Id | long | PK |
+| UserId | string | Owner; deleted with the user |
+| CodeHash | string | Identity password hash of the 6-digit code; the code itself is never stored or logged |
+| FailedAttempts | int | Code stops working at 5 (`MaxAttempts`) |
+| CreatedAt, ExpiresAt | DateTime | `ExpiresAt = CreatedAt + 5 min` (`Lifespan`) |
+| UsedAt | DateTime? | Set when the password change succeeds (single use) |
+
+A new request deletes the user's earlier codes. `PasswordChangeCodeCleanupJob` deletes expired,
+used or locked rows every minute (FR-043). Migration `20261208194233_AddPasswordChangeCodes`.
 
 ### EmailSettings (single row)
 | Field | Type | Rules |

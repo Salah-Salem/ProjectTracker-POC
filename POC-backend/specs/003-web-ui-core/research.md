@@ -524,6 +524,36 @@ project's `AGENTS.md`), spec 002's contract and data model, and the backend's co
 - **Alternatives**: Per-component colour maps (drift); the generic chart palette for statuses
   (status colours would change with series order).
 
+## R23. Comment mentions editor (2026-12-09)
+
+- **Decision**: A plain `<textarea>` with the WAI-ARIA combobox pattern (`MentionTextarea`), not a
+  rich-text editor. `mentionQueryAt` finds the `@query` at the caret; `matchPeople` ranks names
+  (starts with > word starts with > contains, max 6). Picking inserts `@Name ` and records
+  name → id; on submit `toStoredContent` converts intact `@Name`s (longest names first, not followed
+  by a letter or digit) to `@[Name](id)`; editing an existing comment starts from `toEditorText`.
+  The thread renders `parseMentions` segments, mentions as chips. Names are made markup-safe
+  (`mentionName`).
+- **Rationale**: no new dependency; the textarea keeps native keyboard, IME and right-to-left
+  behaviour; the stored format is the service's (spec 002 R26).
+- **Alternatives**: a rich-text/mention library (large, harder to make RTL and accessible);
+  storing the raw `@Name` (ambiguous, the service could not notify).
+
+## R24. Language sent to the service and localized notifications (2026-12-09)
+
+- **Decision**: `siteLanguage()` in `src/lib/bff/upstream.ts` resolves the site's language (cookie
+  → `Accept-Language` → `en`) and the BFF sets it as `Accept-Language` on every forwarded call and
+  on sign-in. `LanguageSwitcher remember` (signed-in shell) also fires
+  `PUT /api/users/me/language` without awaiting it. Notifications are rendered by
+  `useNotificationText` from `notifications.types.{type}` ICU messages plus `data`, with an English
+  fallback; the bell and the real-time toast both use it.
+- **Rationale**: the service needs the user's language for emails sent while they are away; the
+  site language (not the browser's) is what the user actually reads. Building sentences on the
+  client keeps translations in one catalogue and lets one stored notification be read in either
+  language.
+- **Alternatives**: forwarding the browser's `Accept-Language` (may differ from the chosen site
+  language); asking the service for translated notification text (duplicates the catalogue on the
+  server).
+
 ## R22. Assignee and team-member pickers (2026-12-07)
 
 - **Decision**: Admins and the project's PM pick assignees, team members and team leaders from

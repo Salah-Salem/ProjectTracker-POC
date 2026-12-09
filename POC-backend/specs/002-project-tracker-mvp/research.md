@@ -266,3 +266,70 @@ constitution (v1.0.0) is binding.
   project (FR-014/FR-015); one team per project keeps team workload and leader scope unambiguous.
 - **Alternatives**: requiring a separate "add to project" call first (original rule) — extra step
   with no added safety, since only managers can do it anyway.
+
+## R23. Task dates not in the past (2026-12-08)
+- **Decision**: `TaskService.ValidateFieldsAsync` takes the task being edited (`existing`). A start
+  or due date before UTC today is refused (`startDate` / `dueDate` field errors) only when it is
+  set on create or differs from the stored value; "due before start" is checked only when the due
+  date has no error yet. The web form applies the same rule (`taskSchemaFor(original)`), reading
+  "today" at validation time.
+- **Rationale**: stops new work being planned in the past while letting users edit the title or
+  assignee of a task whose dates have already passed.
+- **Alternatives**: refusing every past date (blocks editing old tasks); client-only check (the
+  service must stay authoritative).
+
+## R24. User references carry names and photo flag (2026-12-08)
+- **Decision**: `UserSummary` = `id, displayName, email, firstName, lastName, hasPhoto`, built by
+  `UserSummary.From` or in projections (teams, time summary, assignable users). Clients build
+  initials from first + last name, falling back to the display name's first two words.
+- **Rationale**: avatars and initials everywhere without a request per user.
+- **Alternatives**: a separate user lookup per reference (N+1 requests).
+
+## R25. Two-step password change (2026-12-09)
+- **Decision**: `POST /api/auth/change-password/code` (current password → 202 `{ expiresAt }`) and
+  `POST /api/auth/change-password` (`currentPassword`, `newPassword`, `code`), both rate limited.
+  The code is `RandomNumberGenerator.GetInt32(0, 1_000_000)` as six digits, stored as an Identity
+  password hash in `PasswordChangeCode` with a 5-minute lifespan; a new request deletes older codes.
+  A wrong code increments `FailedAttempts` (5 → unusable); success sets `UsedAt`, rotates the
+  security stamp (other sessions' refresh tokens stop working) and clears the active-user cache. A
+  password that fails the policy leaves the code valid so the user can retry. The email uses the
+  essential `PasswordChangeCode` category, whose payload is cleared after sending.
+  `PasswordChangeCodeCleanupJob` (every minute) deletes expired, used and locked codes.
+- **Rationale**: a stolen session alone can no longer change the password; the user must also
+  control the mailbox. Hashing and short lifetime limit the value of a leaked database row.
+- **Alternatives**: TOTP / authenticator apps (MFA is deferred); a link instead of a code (the user
+  would leave the page mid-flow); storing the code in plain text or in memory (not safe, not
+  shared across instances).
+
+## R26. Comment mentions (2026-12-09)
+- **Decision**: Mentions are stored inline in the comment as `@[Display Name](userId)`; no new
+  table. `CommentMentions` (generated regex) extracts distinct ids and renders plain `@Name` text
+  for notification snippets. `CommentService` filters ids to users who can see the task (active,
+  active project member or the project's PM), sends `TaskMentioned` to them, and removes them from
+  the normal `TaskCommented` recipients; on edit only `after − before` ids are notified. The web
+  editor shows `@Name`, suggests project members as the user types `@`, and converts back to the
+  markup on submit.
+- **Rationale**: the comment stays self-describing (names render even if a user is later
+  renamed or removed), and server-side filtering prevents a mention from leaking a task.
+- **Alternatives**: a `CommentMention` join table (extra writes for no current query need);
+  plain `@Name` text (ambiguous between users with the same name).
+
+## R27. Localized emails and notifications (2026-12-09)
+- **Decision**: `AppLanguages` (`en`, `ar`) in Domain; `IRequestLanguage` (Infrastructure
+  `HttpRequestLanguage`) reads the request's `Accept-Language`, which the web BFF sets to the
+  site's language (cookie first). `AppUser.PreferredLanguage` is updated at registration,
+  sign-in and `PUT /api/users/me/language`. `EmailOutbox` picks each message's `Language`:
+  recipient acting or anonymous → current language, else the recipient's preferred language, else
+  the current one, else English. Templates live in `Email/Templates/en|ar/{key}.html` inside the
+  shared `_layout.html` (RTL for Arabic); `EmailTexts` translates priority, role and due state, and
+  `key.ar` values (e.g. `actor.ar`, `name.ar` from `ArabicName`) win in Arabic.
+  Notifications keep English `Title`/`Message` and add `Data` (JSON, ≤ 2000, `NotificationData`
+  keys); the web app renders `notifications.types.{type}` from it and falls back to the English
+  text when `Data` is null. Migration `20261208235121_AddLocalization` adds
+  `Notifications.Data`, `EmailOutbox.Language` (default `en`) and `AspNetUsers.FirstNameAr/LastNameAr`.
+- **Rationale**: emails are read later, away from the site, so they need the recipient's own
+  language; storing values instead of finished sentences lets one notification be read in either
+  language and keeps translations in the client catalogue.
+- **Alternatives**: storing a title/message per language (duplicated text, more columns per new
+  language); translating Problem Details on the server (clients already map field errors to
+  their own messages).
