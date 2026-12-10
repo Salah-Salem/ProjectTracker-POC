@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { MdPersonAdd, MdSearch } from 'react-icons/md';
 import { ROLES, type Role, type User } from 'lib/api/types';
 import { canManageUsers } from 'lib/permissions';
@@ -38,6 +38,9 @@ function UserListBody({ meId, title }: { meId: string; title: string }) {
   const tEnums = useTranslations('enums.role');
   const url = useUrlState();
   const fmt = useFormat();
+  // <bdi> takes its direction from its own text, so an English name would sit on the left in the Arabic UI:
+  // pin the alignment to the page's language instead (right in Arabic, left in English).
+  const textAlign = useLocale() === 'ar' ? 'text-right' : 'text-left';
   const search = url.get('search');
   const role = (ROLES as readonly string[]).includes(url.get('role')) ? (url.get('role') as Role) : undefined;
   const status = (STATUSES as readonly string[]).includes(url.get('status')) ? (url.get('status') as (typeof STATUSES)[number]) : undefined;
@@ -111,8 +114,8 @@ function UserListBody({ meId, title }: { meId: string; title: string }) {
                   className: 'min-w-44',
                   cell: (u) => (
                     <>
-                      <bdi className="block font-medium text-navy-700 dark:text-white">{u.displayName}</bdi>
-                      {u.jobTitle && <bdi className="block text-xs text-gray-600 dark:text-gray-400">{u.jobTitle}</bdi>}
+                      <bdi className={`block ${textAlign} font-medium text-navy-700 dark:text-white`}>{u.displayName}</bdi>
+                      {u.jobTitle && <bdi className={`block ${textAlign} text-xs text-gray-600 dark:text-gray-400`}>{u.jobTitle}</bdi>}
                       {u.id === meId && <span className="text-xs text-gray-600 dark:text-gray-400">{t('list.you')}</span>}
                     </>
                   ),
