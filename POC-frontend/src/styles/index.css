@@ -30,6 +30,7 @@
 @layer base {
   :root {
     --shadow-100: rgba(112, 144, 176, 0.08);
+    font-size: 18px;
   }
 
   html {
